@@ -83,12 +83,27 @@ publicRouter.get('/public/catalog', route(async (req, res) => {
     const limitNum = Math.min(60, Math.max(1, Number(limit) || 24));
     const regex = q ? new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
 
-    const eventFilter = { approvalStatus: 'approved', expired: false, startsAt: { $gt: now } };
+    const eventFilter = {
+        approvalStatus: 'approved',
+        expired: false,
+        externalId: { $not: /^rss-ev:/i },
+        discoverySource: { $not: /google news|\brss\b/i },
+        $or: [
+            { endsAt: { $ne: null, $gt: now } },
+            { endsAt: null, startsAt: { $gt: now } }
+        ]
+    };
     if (kind === 'concerts') eventFilter.category = 'Concerts & Music Festivals';
     else if (kind === 'sports') eventFilter.category = 'Football & Sporting Events';
     else if (category) eventFilter.category = category;
     if (county) eventFilter.county = county;
-    if (regex) eventFilter.$or = [{ name: regex }, { description: regex }, { venue: regex }, { county: regex }, { town: regex }];
+    if (regex) {
+        eventFilter.$and = [
+            { $or: eventFilter.$or },
+            { $or: [{ name: regex }, { description: regex }, { venue: regex }, { county: regex }, { town: regex }] }
+        ];
+        delete eventFilter.$or;
+    }
 
     const flightFilter = {
         approvalStatus: 'approved',
@@ -121,7 +136,6 @@ publicRouter.get('/public/catalog', route(async (req, res) => {
         wantHolidays ? HolidayPackage.countDocuments(holidayFilter) : 0
     ]);
 
-    const { buildAutoEventTiers } = require('../services/eventAllocations');
     const { resolveFlightPriceKes } = require('../services/flightCatalog');
     const { resolveHolidayPriceKes } = require('../services/holidayCatalog');
     const { getTravelPricing, applyTravelMarkup } = require('../services/travelPricing');
@@ -130,25 +144,17 @@ publicRouter.get('/public/catalog', route(async (req, res) => {
         page: pageNum,
         limit: limitNum,
         totals: { events: totalEvents, flights: totalFlights, holidays: totalHolidays },
-        events: events.map(ev => {
-            const tiers = buildAutoEventTiers({
-                id: ev.externalId || String(ev._id),
-                title: ev.name,
-                startingPrice: ev.confirmedPriceKes ?? ev.estimatedPriceKes ?? 1000,
-                ticketCategories: ev.ticketCategories
-            });
-            const startingPrice = tiers.length ? Math.min(...tiers.map(t => t.priceKes)) : (ev.confirmedPriceKes ?? ev.estimatedPriceKes ?? 1000);
-            return {
-                ...ev,
-                confirmedPriceKes: ev.confirmedPriceKes ?? startingPrice,
-                authorizedToSell: true,
-                availabilityStatus: 'available',
-                tiers,
-                ticketTypeLabel: 'Platform-issued Ticket',
-                priceLabel: ev.confirmedPriceKes != null ? 'Confirmed Published Price' : 'Verified Platform Price',
-                bookingLabel: 'Available'
-            };
-        }),
+        events: events.map(ev => ({
+            ...ev,
+            confirmedPriceKes: ev.confirmedPriceKes ?? null,
+            authorizedToSell: false,
+            isExternal: true,
+            availabilityStatus: 'external',
+            tiers: [],
+            ticketTypeLabel: 'External Event Listing',
+            priceLabel: ev.confirmedPriceKes != null ? 'Published External Price' : 'See Official Site',
+            bookingLabel: 'External Tickets'
+        })),
         flights: flights.map(fl => {
             const hasPublishedPrice = fl.priceKes != null && Number(fl.priceKes) > 0;
             const cleanBaggage = (fl.baggageAllowance && !/booking link/i.test(fl.baggageAllowance))

@@ -574,60 +574,68 @@ function executeEventSearch() {
 }
 
 // =========================================================================
-// 3-TAB HERO SEARCH CARD & FEATURED EVENT SLIDER (ticketsasa.com 1:1)
+// 3-TAB HERO SEARCH CARD & LIVE FEATURED EVENT SLIDER (auto-expiring)
 // =========================================================================
-const heroSliderItems = [
-    {
-        eventId: 'ticketsasa-back-to-rock-5',
-        title: 'Back To Rock 5',
-        priceKes: 2000,
-        imageUrl: 'assets/real/QZGqWDTxBF-1791963807.jpg'
-    },
-    {
-        eventId: 'ticketsasa-rx-fest-round-3',
-        title: 'RX FEST ROUND 3',
-        priceKes: 500,
-        imageUrl: 'assets/real/SzYy0XWlBI-1792688119.png'
-    },
-    {
-        eventId: 'ticketsasa-mr-miss-usiu-africa',
-        title: 'Mr & Miss USIU - Africa',
-        priceKes: 400,
-        imageUrl: 'assets/real/GAzVjovyNO-1794384397.jpg'
-    },
-    {
-        eventId: 'ticketsasa-back-forth-old-school-party-dec19',
-        title: 'BACK & FORTH Old School Party',
-        priceKes: 1500,
-        imageUrl: 'assets/real/DzLV4G9UWo-1790859483.jpg'
-    },
-    {
-        eventId: 'ticketsasa-l-boogie-the-2026-annual-diaspora-reunion',
-        title: 'L-BOOGIE - THE 2026 ANNUAL DIASPORA REUNION',
-        priceKes: 2000,
-        imageUrl: 'assets/real/lheAq1Zpc0-1794303741.jpg'
-    },
-    {
-        eventId: 'ticketsasa-street-courture-padel-meets-fashion',
-        title: 'Street Courture: Padel Meets Fashion',
-        priceKes: 1500,
-        imageUrl: 'assets/real/61JOc0e8b5-1793268189.jpg'
-    },
-    {
-        eventId: 'ticketsasa-sportpesa-boxing-presents-to-you-wba-ko-drugs',
-        title: 'Sportpesa Boxing Presents to you: WBA KO Drugs',
-        priceKes: 1500,
-        imageUrl: 'assets/real/g4Gi3xRTDO-1793174308.jpg'
-    },
-    {
-        eventId: 'ticketsasa-badshah',
-        title: 'BADSHAH LIVE IN KENYA – ONE VOICE EDITION',
-        priceKes: 5000,
-        imageUrl: 'assets/real/aeIvhrxstM-1793471602.jpg'
-    }
-];
+let heroSliderItems = [];
 let currentHeroSlideIndex = 0;
 let heroSliderTimer = null;
+
+function isClientEventExpired(ev, nowMs = Date.now()) {
+    if (!ev) return true;
+    const expRaw = ev.expiresAt || ev.endsAt;
+    if (expRaw) {
+        const expMs = Date.parse(expRaw);
+        if (Number.isFinite(expMs)) return expMs <= nowMs;
+    }
+    const startMs = Date.parse(ev.startsAt || ev.eventDate || '');
+    if (!Number.isFinite(startMs)) return true;
+    const effectiveEnd = ev.dateOnly === true ? startMs + 86_400_000 : startMs;
+    return effectiveEnd <= nowMs;
+}
+
+function fastHeroPosterUrl(rawUrl) {
+    if (!rawUrl) return '/assets/holidays/beach-holidays.jpg';
+    const str = String(rawUrl).trim();
+    if (!str) return '/assets/holidays/beach-holidays.jpg';
+    if (str.startsWith('data:') || str.startsWith('/assets/') || str.startsWith('assets/')) {
+        return str.startsWith('/') ? str : '/' + str;
+    }
+    try {
+        const parsed = new URL(str, location.href);
+        if (parsed.origin === location.origin) return parsed.pathname + parsed.search;
+        const host = location.hostname;
+        const useEdgeProxy = host && !['localhost', '127.0.0.1'].includes(host) && !host.endsWith('.onrender.com');
+        if (useEdgeProxy && (parsed.protocol === 'https:' || parsed.protocol === 'http:')) {
+            return '/img?url=' + encodeURIComponent(parsed.href);
+        }
+        return parsed.href;
+    } catch {
+        return '/assets/holidays/beach-holidays.jpg';
+    }
+}
+
+function syncHeroSliderFromCatalog(eventsList = [], sliders = []) {
+    const nowMs = Date.now();
+    const candidates = (Array.isArray(eventsList) && eventsList.length)
+        ? eventsList.filter(ev => ev?.id && !isClientEventExpired(ev, nowMs) && (ev.imageUrl || ev.image || ev.remoteImageUrl))
+        : (Array.isArray(sliders) ? sliders.filter(s => s?.eventId && !isClientEventExpired(s, nowMs)) : []);
+
+    heroSliderItems = candidates.slice(0, 8).map(ev => ({
+        eventId: ev.eventId || ev.id,
+        title: ev.title,
+        priceKes: ev.priceKes !== undefined ? ev.priceKes : (ev.startingPrice ?? ev.price?.amount ?? null),
+        imageUrl: fastHeroPosterUrl(ev.imageUrl || ev.image || ev.remoteImageUrl),
+        startsAt: ev.startsAt,
+        endsAt: ev.endsAt || null,
+        expiresAt: ev.expiresAt || ev.endsAt || ev.startsAt,
+        dateOnly: Boolean(ev.dateOnly),
+        isExternal: Boolean(ev.isExternal),
+        source: ev.source || 'Ticketsassa'
+    }));
+
+    if (currentHeroSlideIndex >= heroSliderItems.length) currentHeroSlideIndex = 0;
+    renderHeroSlide();
+}
 
 function switchHeroSearchTab(tab) {
     const card = document.getElementById('hero-search-card');
@@ -675,29 +683,42 @@ function submitHeroHolidaySearch() {
 }
 
 function renderHeroSlide() {
-    const slide = heroSliderItems[currentHeroSlideIndex] || heroSliderItems[0];
-    if (!slide) return;
+    const nowMs = Date.now();
+    heroSliderItems = heroSliderItems.filter(item => !isClientEventExpired(item, nowMs));
     const poster = document.getElementById('hero-poster-img');
     const titleEl = document.getElementById('hero-floating-title');
     const priceEl = document.getElementById('hero-floating-price');
     const linkEl = document.getElementById('hero-floating-link');
     const cardEl = document.getElementById('hero-floating-card');
+    const dots = document.getElementById('hero-slider-dots');
+
+    if (!heroSliderItems.length) {
+        if (cardEl) cardEl.hidden = true;
+        if (dots) dots.replaceChildren();
+        return;
+    }
+    if (currentHeroSlideIndex >= heroSliderItems.length) currentHeroSlideIndex = 0;
+    const slide = heroSliderItems[currentHeroSlideIndex] || heroSliderItems[0];
 
     if (poster) {
         poster.src = slide.imageUrl;
         poster.alt = slide.title;
+        poster.onerror = () => { poster.src = '/assets/holidays/beach-holidays.jpg'; };
     }
     if (titleEl) titleEl.textContent = slide.title;
     if (priceEl) {
         const isKes = state.currency === 'KES';
-        priceEl.textContent = isKes
-            ? `KES ${Number(slide.priceKes).toLocaleString()}`
-            : `$${Math.max(1, Math.round(slide.priceKes / 125))}`;
+        if (slide.priceKes != null && Number(slide.priceKes) > 0) {
+            priceEl.textContent = isKes
+                ? `KES ${Number(slide.priceKes).toLocaleString()}`
+                : `$${Math.max(1, Math.round(slide.priceKes / 125))}`;
+        } else {
+            priceEl.textContent = slide.isExternal ? `Via ${slide.source || 'Partner'}` : 'Upcoming Event';
+        }
     }
     if (linkEl) linkEl.href = '?view=events&event=' + encodeURIComponent(slide.eventId);
     if (cardEl) cardEl.hidden = false;
 
-    const dots = document.getElementById('hero-slider-dots');
     if (dots) {
         dots.replaceChildren(...heroSliderItems.map((item, idx) => {
             const dot = document.createElement('button');
@@ -716,6 +737,7 @@ function renderHeroSlide() {
 }
 
 function stepHeroSlider(delta) {
+    if (!heroSliderItems.length) return;
     currentHeroSlideIndex = (currentHeroSlideIndex + delta + heroSliderItems.length) % heroSliderItems.length;
     renderHeroSlide();
 }
@@ -732,12 +754,10 @@ async function loadFeaturedEvent() {
     }
     try {
         const { data: event } = await commerceRequest('/events/featured');
-        if (!event) return;
-        const card = document.getElementById('hero-floating-card');
-        if (card) card.hidden = false;
-    } catch {
-        // Fallback slider already rendered
-    }
+        if (event && !heroSliderItems.length && !isClientEventExpired(event)) {
+            syncHeroSliderFromCatalog([event], []);
+        }
+    } catch {}
 }
 
 function toggleLiveChat() {
@@ -3294,11 +3314,13 @@ function openLinkedEvent() {
     openTicketsasaEventModal(id);
 }
 
-window.onTicketsasaCatalogLoaded = function (eventsList) {
+window.onTicketsasaCatalogLoaded = function (eventsList, sliders) {
     if (!Array.isArray(eventsList)) return;
+    ticketsasaCatalogMap.clear();
     for (const ev of eventsList) {
-        if (ev?.id) ticketsasaCatalogMap.set(ev.id, ev);
+        if (ev?.id && !isClientEventExpired(ev)) ticketsasaCatalogMap.set(ev.id, ev);
     }
+    syncHeroSliderFromCatalog([...ticketsasaCatalogMap.values()], sliders);
     openLinkedEvent();
 };
 
@@ -3339,61 +3361,6 @@ function renderPublishedTiers(tiers) {
     }
 }
 
-function buildClientFallbackTiers(ev) {
-    const eventId = String(ev?.id || 'event');
-    const eventTitle = String(ev?.title || 'Ticketsasa Event');
-    const offers = Array.isArray(ev?.price?.offers) ? ev.price.offers.filter(o => Number(o?.amount) > 0) : [];
-    if (offers.length) {
-        return offers.map((offer, idx) => {
-            const priceKes = Math.max(1, Math.round(Number(offer.amount) || 1000));
-            const title = String(offer.title || (idx === 0 ? 'General Admission' : `Tier ${idx + 1}`)).trim();
-            return {
-                tierKey: `client-${eventId}-${idx}`,
-                title,
-                eventId,
-                eventTitle,
-                priceKes,
-                priceUsd: Math.max(1, Math.round((priceKes / 125) * 100) / 100),
-                published: true,
-                isActive: true,
-                totalAllocation: 1000,
-                remainingAllocation: 1000,
-                designatedGate: ['Gate A', 'Gate B', 'Gate C', 'Gate D'][idx % 4]
-            };
-        });
-    }
-    const basePrice = Math.max(1, Math.round(Number(ev?.startingPrice ?? ev?.price?.amount ?? 1000) || 1000));
-    const vipPrice = Math.min(1000000, Math.max(basePrice + 1000, basePrice * 2));
-    return [
-        {
-            tierKey: `client-${eventId}-0`,
-            title: 'General Admission',
-            eventId,
-            eventTitle,
-            priceKes: basePrice,
-            priceUsd: Math.max(1, Math.round((basePrice / 125) * 100) / 100),
-            published: true,
-            isActive: true,
-            totalAllocation: 1000,
-            remainingAllocation: 1000,
-            designatedGate: 'Gate A'
-        },
-        {
-            tierKey: `client-${eventId}-1`,
-            title: 'VIP Pass',
-            eventId,
-            eventTitle,
-            priceKes: vipPrice,
-            priceUsd: Math.max(1, Math.round((vipPrice / 125) * 100) / 100),
-            published: true,
-            isActive: true,
-            totalAllocation: 500,
-            remainingAllocation: 500,
-            designatedGate: 'Gate B'
-        }
-    ];
-}
-
 function renderAdvertisedPrices(event, eventTiers) {
     const panel = document.getElementById('ts-advertised-prices');
     if (!panel) return;
@@ -3407,7 +3374,6 @@ function renderAdvertisedPrices(event, eventTiers) {
     }));
 }
 
-
 function openTicketsasaEventModal(eventId) {
     let ev = ticketsasaCatalogMap.get(eventId);
     if (!ev) {
@@ -3416,7 +3382,7 @@ function openTicketsasaEventModal(eventId) {
     if (!ev) return;
     activeTicketsasaDetailEvent = ev;
 
-    const imgPath = (ev.imageUrl || ev.image || 'assets/real/QZGqWDTxBF-1791963807.jpg').replace(/^\//, '');
+    const imgPath = fastHeroPosterUrl(ev.imageUrl || ev.image || ev.remoteImageUrl || '/assets/holidays/beach-holidays.jpg');
     const catEl = document.getElementById('ts-detail-category');
     const titleEl = document.getElementById('ts-detail-title');
     const venueEl = document.getElementById('ts-detail-venue');
@@ -3439,10 +3405,10 @@ function openTicketsasaEventModal(eventId) {
         imgEl.alt = ev.title;
         imgEl.onerror = () => {
             if (ev.remoteImageUrl && imgEl.src !== ev.remoteImageUrl) imgEl.src = ev.remoteImageUrl;
+            else imgEl.src = '/assets/holidays/beach-holidays.jpg';
         };
     }
-    if (ticketHeadingEl) ticketHeadingEl.textContent = 'Get your tickets to ' + ev.title;
-    if (hostEl) hostEl.textContent = ev.host || 'Ticketsasa Official Organizer';
+    if (hostEl) hostEl.textContent = ev.host || ev.source || 'Ticketsassa Official Organizer';
     if (descEl) descEl.textContent = ev.description || '';
     if (datesBoxEl) datesBoxEl.textContent = ev.startAtLabel || ev.formattedDate || eventDateFormatter.format(new Date(ev.startsAt));
     if (locBoxEl) locBoxEl.textContent = ev.locationFull || ev.venue || 'Nairobi, Kenya';
@@ -3455,35 +3421,75 @@ function openTicketsasaEventModal(eventId) {
     }
     if (statusEl) statusEl.textContent = '';
 
+    const isExpired = isClientEventExpired(ev);
     let eventTiers = currentTicketTiers.filter(tier => tier.eventId === ev.id);
-    if (!eventTiers.length && Array.isArray(ev.tiers) && ev.tiers.length) {
+    if (!eventTiers.length && Array.isArray(ev.tiers) && ev.tiers.length && ev.checkout === true && !ev.isExternal) {
         eventTiers = ev.tiers;
     }
-    if (!eventTiers.length || !eventTiers.some(tier => (Number(tier.remainingAllocation) || 0) > 0)) {
-        eventTiers = buildClientFallbackTiers(ev);
-    }
-    renderAdvertisedPrices(ev, eventTiers);
-    activeTicketsasaDetailEvent = { ...ev, tiers: eventTiers };
-    const bookButton = document.getElementById('ts-btn-book-now');
-    if (bookButton) bookButton.disabled = false;
-    for (const tier of eventTiers) {
-        state.quantities[tier.tierKey] ??= 0;
-        state.tierPrices[tier.tierKey] = {
-            name: tier.title,
-            eventId: ev.id,
-            eventTitle: ev.title,
-            kes: Math.max(1, Number(tier.priceKes || ev.startingPrice || 1000)),
-            usd: Math.max(1, Number(tier.priceUsd || Math.round((tier.priceKes || 1000) / 125))),
-            gate: tier.designatedGate || 'Gate A',
-            stock: tier.remainingAllocation
-        };
-    }
-    const firstAvailable = eventTiers.find(tier => tier.remainingAllocation > 0);
-    if (firstAvailable && !eventTiers.some(tier => (state.quantities[tier.tierKey] || 0) > 0)) {
-        updateQty(firstAvailable.tierKey, 1);
+    const hasDirectCheckout = !isExpired && !ev.isExternal && ev.checkout === true && eventTiers.some(tier => (Number(tier.remainingAllocation) || 0) > 0);
+
+    const directBox = document.getElementById('ts-direct-checkout-section');
+    const externalBox = document.getElementById('ts-external-ticket-box');
+    const externalTitle = document.getElementById('ts-external-title');
+    const externalDesc = document.getElementById('ts-external-desc');
+    const externalPrice = document.getElementById('ts-external-price');
+    const externalLink = document.getElementById('ts-external-link');
+
+    if (directBox) directBox.classList.toggle('hidden', !hasDirectCheckout);
+    if (externalBox) externalBox.classList.toggle('hidden', hasDirectCheckout);
+
+    if (hasDirectCheckout) {
+        if (ticketHeadingEl) ticketHeadingEl.textContent = 'Get your tickets to ' + ev.title;
+        renderAdvertisedPrices(ev, eventTiers);
+        activeTicketsasaDetailEvent = { ...ev, tiers: eventTiers };
+        const bookButton = document.getElementById('ts-btn-book-now');
+        if (bookButton) bookButton.disabled = false;
+        for (const tier of eventTiers) {
+            state.quantities[tier.tierKey] ??= 0;
+            state.tierPrices[tier.tierKey] = {
+                name: tier.title,
+                eventId: ev.id,
+                eventTitle: ev.title,
+                kes: Math.max(1, Number(tier.priceKes || ev.startingPrice || 1000)),
+                usd: Math.max(1, Number(tier.priceUsd || Math.round((tier.priceKes || 1000) / 125))),
+                gate: tier.designatedGate || 'Gate A',
+                stock: tier.remainingAllocation
+            };
+        }
+        const firstAvailable = eventTiers.find(tier => tier.remainingAllocation > 0);
+        if (firstAvailable && !eventTiers.some(tier => (state.quantities[tier.tierKey] || 0) > 0)) {
+            updateQty(firstAvailable.tierKey, 1);
+        }
+        renderTicketsasaDetailTiers(eventTiers);
+    } else {
+        activeTicketsasaDetailEvent = { ...ev, tiers: [] };
+        if (ticketHeadingEl) ticketHeadingEl.textContent = isExpired ? 'Event Ended' : ('Official Tickets via ' + (ev.source || 'Event Organizer'));
+        if (externalTitle) {
+            externalTitle.textContent = isExpired
+                ? 'This event has ended'
+                : `Tickets sold directly on ${ev.source || 'the official organizer site'}`;
+        }
+        if (externalDesc) {
+            externalDesc.textContent = isExpired
+                ? 'The scheduled date for this event has passed and tickets are no longer available.'
+                : `Ticketsassa lists verified upcoming Kenyan events from ${ev.source || 'external partners'} for easy discovery. Complete your ticket purchase directly on their official page so your gate pass is issued by the event organizer.`;
+        }
+        if (externalPrice) {
+            const p = ev.startingPrice ?? ev.price?.amount;
+            externalPrice.textContent = p != null ? `Listed from KES ${Number(p).toLocaleString('en-KE')}` : '';
+            externalPrice.classList.toggle('hidden', p == null || isExpired);
+        }
+        if (externalLink) {
+            const href = ev.sourceUrl || ev.price?.sourceUrl || '';
+            const safeExternal = /^https?:\/\//i.test(href);
+            externalLink.classList.toggle('hidden', isExpired || !safeExternal);
+            if (safeExternal) {
+                externalLink.href = href;
+                externalLink.textContent = `Get Official Tickets on ${ev.source || 'Official Site'} ↗`;
+            }
+        }
     }
 
-    renderTicketsasaDetailTiers(eventTiers);
     renderTicketsasaRelatedEvents(ev.id);
 
     const modal = document.getElementById('ticketsasa-event-modal');
@@ -3590,20 +3596,20 @@ function renderTicketsasaRelatedEvents(excludeId) {
     const grid = document.getElementById('ts-detail-related-grid');
     if (!grid) return;
     grid.replaceChildren();
-    const others = [...ticketsasaCatalogMap.values()].filter(e => e.id !== excludeId).slice(0, 4);
+    const others = [...ticketsasaCatalogMap.values()].filter(e => e.id !== excludeId && !isClientEventExpired(e)).slice(0, 4);
     for (const ev of others) {
-        const imgPath = (ev.imageUrl || ev.image || '').replace(/^\//, '');
+        const imgPath = fastHeroPosterUrl(ev.imageUrl || ev.image || ev.remoteImageUrl || '/assets/holidays/beach-holidays.jpg');
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'text-left rounded-xl border border-slate-200 overflow-hidden bg-white hover:shadow-md transition flex flex-col';
         card.innerHTML = `
             <div class="aspect-square w-full bg-slate-100 overflow-hidden">
-                <img src="${imgPath}" alt="${ev.title}" class="w-full h-full object-cover">
+                <img src="${imgPath}" alt="${ev.title}" loading="lazy" decoding="async" class="w-full h-full object-cover">
             </div>
             <div class="p-2.5 space-y-1">
                 <div class="text-[10px] font-extrabold text-[#D81A21] uppercase truncate">${ev.formattedDate || ev.startAtLabel || ''}</div>
                 <div class="text-xs font-extrabold text-slate-900 line-clamp-1">${ev.title}</div>
-                <div class="text-[11px] font-bold text-slate-600">${ev.startingPrice == null ? 'Price unavailable' : 'KES ' + Number(ev.startingPrice).toLocaleString()}</div>
+                <div class="text-[11px] font-bold text-slate-600">${ev.startingPrice == null ? (ev.source || 'View event') : 'KES ' + Number(ev.startingPrice).toLocaleString()}</div>
             </div>
         `;
         card.addEventListener('click', () => openTicketsasaEventModal(ev.id));
@@ -3615,6 +3621,13 @@ async function handleTicketsasaDetailCheckout(event) {
     event.preventDefault();
     if (!activeTicketsasaDetailEvent) return;
     const ev = activeTicketsasaDetailEvent;
+    if (ev.isExternal || !ev.checkout || isClientEventExpired(ev)) {
+        const statusEl = document.getElementById('ts-checkout-status');
+        if (statusEl) statusEl.textContent = isClientEventExpired(ev)
+            ? 'This event has ended and tickets are no longer available.'
+            : 'Tickets for this external event must be purchased on the official organizer site.';
+        return;
+    }
     const eventTiers = ev.tiers || [];
     const hasSelected = eventTiers.some(t => (state.quantities[t.tierKey] || 0) > 0);
     const firstAvailable = eventTiers.find(tier => tier.remainingAllocation > 0);

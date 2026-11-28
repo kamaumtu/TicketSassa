@@ -831,7 +831,11 @@ function App() {
     const events = data?.events ?? [];
     const orders = data?.orders ?? [];
     const matches = (...values: string[]) => values.join(' ').toLowerCase().includes(query.trim().toLowerCase());
-    const eventStatus = (event: Event) => event.status || 'published';
+    const eventStatus = (event: Event) => {
+        if (event.status === 'expired') return 'expired';
+        if ((!event.status || event.status === 'published') && Date.parse(event.startsAt) <= Date.now()) return 'expired';
+        return event.status || 'published';
+    };
     const filteredEvents = events.filter(event => matches(event.title, event.venue) && (status === 'all' || eventStatus(event) === status));
     const filteredOrders = orders.filter(order => matches(order.orderReference, order.customer.name, order.customer.email, order.customer.phone || '', order.paymentStatus, order.receipt || '', order.failureReason || ''));
     const eventPage = Math.min(page, Math.max(0, Math.ceil(filteredEvents.length / 10) - 1));
@@ -963,7 +967,7 @@ function App() {
             {section === 'All Events' && <section className="panel">
                 <div className="actions"><input aria-label="Search events" placeholder="Search name or venue" value={query} onChange={event => {setQuery(event.target.value); setPage(0);}}/>
                 <select aria-label="Event status" value={status} onChange={event => {setStatus(event.target.value); setPage(0);}}>
-                    <option value="all">All statuses</option><option>published</option><option>unpublished</option><option>archived</option>
+                    <option value="all">All statuses</option><option>published</option><option>expired</option><option>unpublished</option><option>archived</option>
                 </select></div>
                 <div className="scroll"><table><thead><tr><th>Event</th><th>Venue</th><th>Starts</th><th>Status</th><th>Actions</th></tr></thead>
                     <tbody>{filteredEvents.slice(eventPage * 10, eventPage * 10 + 10).map(event => {

@@ -9,6 +9,10 @@ async function getTicketCatalog() {
 }
 
 exports.getTicketCatalog = getTicketCatalog;
+exports.clearTicketCache = () => {
+    cachedTiers = null;
+    cachedTiersAt = 0;
+};
 
 exports.getAllTiers = async (req, res, next) => {
     try {

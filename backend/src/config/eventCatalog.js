@@ -3,13 +3,14 @@ const { randomUUID } = require('node:crypto');
 const { isConnected } = require('./db');
 const { collection } = require('../services/commerceDb');
 const { syncAllocations, buildAutoEventTiers } = require('../services/eventAllocations');
-const { ticketsasaEvents, ticketsasaSliders } = require('./ticketsasaEvents');
 const { defaultProviders, syncSingleProvider, mergeDeduplicatedEvents } = require('../services/providers/eventSyncService');
 const { onSale } = require('../routes/publishedEvents');
 const { advertisedOffers, priceFromOffers, refreshAdvertisedPrices } = require('../services/advertisedPrices');
+const { eventExpiresAtMs, isEventExpired, isRssNewsListing, expirePastEvents } = require('../services/eventExpiration');
 
 const SOURCE = 'https://soldoutafrica.com/events';
 const REFRESH_MS = 15 * 60 * 1000;
+const EXPIRY_SWEEP_MS = 5 * 60 * 1000;
 
 function secureUrl(value) {
     try {
@@ -157,6 +158,15 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
     return {
         start() {
             nextRunAt = new Date(Date.now() + REFRESH_MS).toISOString();
+            void expirePastEvents({ force: true }).catch(() => {});
+            setInterval(() => {
+                void expirePastEvents({ force: true }).then(res => {
+                    if (res.expiredOrganizerCount || res.expiredDiscoveredCount || res.rejectedRssCount) {
+                        cachedResult = null;
+                        cachedAt = 0;
+                    }
+                }).catch(() => {});
+            }, EXPIRY_SWEEP_MS).unref();
             setInterval(() => {
                 nextRunAt = new Date(Date.now() + REFRESH_MS).toISOString();
                 void refresh('scheduled');
@@ -174,50 +184,65 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
         },
         async get() {
             if (cachedResult && Date.now() - cachedAt < 15000) {
-                return cachedResult;
+                const liveNow = Date.now();
+                const stillActive = (cachedResult.events || []).filter(ev => !isEventExpired(ev, liveNow));
+                if (stillActive.length === (cachedResult.events || []).length) {
+                    return cachedResult;
+                }
+                cachedResult = null;
+                cachedAt = 0;
             }
+            const nowMs = Date.now();
+            await expirePastEvents({ now: nowMs }).catch(() => {});
             const enabledProviders = providers.filter(provider => provider.isEnabled(process.env));
             const catalogKeys = [SOURCE, ...enabledProviders.map(p => p.endpointKey)];
-            const now = new Date().toISOString();
+            const now = new Date(nowMs).toISOString();
             const [catalogDocs, commerceEvents, discoveredDocs] = await Promise.all([
                 collection('event_catalogs').find({ _id: { $in: catalogKeys } }).toArray().catch(() => []),
-                collection('commerce_events').find({
-                    startsAt: { $gt: now }
-                }).toArray().catch(() => []),
+                collection('commerce_events').find({}).toArray().catch(() => []),
                 isConnected()
                     ? require('../models/automation').DiscoveredEvent.find({
-                        approvalStatus: { $ne: 'rejected' },
+                        approvalStatus: 'approved',
                         expired: false,
-                        startsAt: { $gt: new Date(now) }
+                        externalId: { $not: /^rss-ev:/i },
+                        discoverySource: { $not: /google news|\brss\b/i },
+                        $or: [
+                            { endsAt: { $ne: null, $gt: new Date(nowMs) } },
+                            { endsAt: null, startsAt: { $gt: new Date(nowMs) } }
+                        ]
                     }).lean().catch(() => [])
                     : Promise.resolve([])
             ]);
             const allocated = commerceEvents.filter(ev => ev.allocationExpiresAt !== undefined);
             const organizerEvents = commerceEvents
-                .filter(ev => ev.allocationExpiresAt === undefined && (!ev.status || ev.status === 'published'))
+                .filter(ev => ev.allocationExpiresAt === undefined && (!ev.status || ev.status === 'published') && !isEventExpired(ev, nowMs))
                 .map(ev => {
                     const tiers = Array.isArray(ev.tiers) && ev.tiers.length ? ev.tiers : buildAutoEventTiers(ev);
                     const startingPrice = tiers.length
                         ? Math.min(...tiers.map(t => Number(t.priceKes) || 0))
                         : (ev.startingPrice ?? 1000);
-                    const eventOnSale = onSale({ ...ev, tiers });
+                    const eventOnSale = onSale({ ...ev, tiers }, nowMs);
                     const img = ev.image || ev.imageUrl || '/assets/real/DzLV4G9UWo-1790859483.jpg';
+                    const expMs = eventExpiresAtMs(ev);
                     return {
                         id: ev.id,
                         title: ev.title,
                         description: ev.description || `${ev.title} at ${ev.venue || 'Kenya'}`,
                         startsAt: ev.startsAt,
+                        endsAt: ev.endsAt || null,
+                        expiresAt: Number.isFinite(expMs) ? new Date(expMs).toISOString() : ev.startsAt,
                         eventDate: ev.startsAt,
                         venue: ev.venue || 'Kenya',
                         city: ev.city || ev.venue || 'Kenya',
                         locationFull: ev.locationFull || ev.venue || 'Kenya',
                         category: ev.category || 'Featured Event',
-                        host: ev.host || 'Ticketsasa Official Organizer',
+                        host: ev.host || 'Ticketsassa Official Organizer',
                         imageUrl: img,
                         image: ev.image || null,
                         remoteImageUrl: img,
                         source: 'Organizer Published',
                         isOrganizerEvent: true,
+                        isExternal: false,
                         status: ev.status || 'published',
                         salesOpen: ev.salesOpen,
                         salesClose: ev.salesClose,
@@ -237,34 +262,47 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
             });
             const allocations = new Map(allocated.map(event => [event.id, event]));
             function importedEvent(event) {
+                if (!event || isEventExpired(event, nowMs) || isRssNewsListing(event)) return null;
                 const allocation = allocations.get(event.id);
                 const isExplicitlyPaused = Boolean(allocation?.status && allocation.status !== 'published');
-                const tiers = isExplicitlyPaused
-                    ? []
-                    : buildAutoEventTiers(event, allocation && onSale(allocation) ? allocation : null);
+                const hasAuthorizedAllocation = Boolean(
+                    !isExplicitlyPaused &&
+                    allocation &&
+                    onSale(allocation, nowMs) &&
+                    Array.isArray(allocation.tiers) &&
+                    allocation.tiers.some(t => (Number(t?.remainingAllocation) || 0) > 0)
+                );
+                const tiers = hasAuthorizedAllocation ? buildAutoEventTiers(event, allocation) : [];
                 const advertisedPrice = event.price;
+                const advertisedAmount = advertisedPrice?.amount ?? event.startingPrice ?? null;
                 const startingPrice = tiers.length
                     ? Math.min(...tiers.map(tier => tier.priceKes))
-                    : (advertisedPrice?.amount ?? event.startingPrice ?? 1000);
-                const ticketStatus = isExplicitlyPaused ? 'paused' : 'on-sale';
+                    : advertisedAmount;
+                const ticketStatus = isExplicitlyPaused
+                    ? 'paused'
+                    : hasAuthorizedAllocation ? 'on-sale' : 'external';
+                const expMs = eventExpiresAtMs(event);
                 return {
                     ...event,
+                    endsAt: event.endsAt || null,
+                    expiresAt: Number.isFinite(expMs) ? new Date(expMs).toISOString() : event.startsAt,
                     description: allocation?.description || event.description ||
                         [event.title, event.locationFull || event.venue || event.city].filter(Boolean).join(' · '),
-                    checkout: tiers.length > 0,
-                    onSale: tiers.length > 0,
+                    isExternal: !hasAuthorizedAllocation,
+                    checkout: hasAuthorizedAllocation && tiers.length > 0,
+                    onSale: hasAuthorizedAllocation && tiers.length > 0,
                     tiers,
                     startingPrice,
                     price: {
                         ...(advertisedPrice || {}),
                         amount: startingPrice,
-                        currency: 'KES',
+                        currency: advertisedPrice?.currency || 'KES',
                         sourceUrl: advertisedPrice?.sourceUrl || event.sourceUrl || null
                     },
                     ticketStatus
                 };
             }
-            const remoteEvents = (snapshot?.events ?? []).filter(event => event.startsAt > now).map(importedEvent);
+            const remoteEvents = (snapshot?.events ?? []).map(importedEvent).filter(Boolean);
 
             const cancelledSet = new Set();
             const providerEvents = [];
@@ -278,48 +316,59 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
                     : !doc ? 'unavailable' : doc.stale ? 'stale' : 'live';
                 if (doc?.updatedAt) updatedAts.push(doc.updatedAt);
                 for (const cid of (doc?.cancelledIds || [])) cancelledSet.add(cid);
-                const future = (doc?.events || []).filter(ev => ev.startsAt > now).map(importedEvent);
+                const future = (doc?.events || []).map(importedEvent).filter(Boolean);
                 providerEvents.push(future);
             }
 
-            const discoveredEvents = (discoveredDocs || []).map(doc => importedEvent({
-                id: doc.externalId || String(doc._id),
-                title: doc.name,
-                description: doc.description || `${doc.name} in ${doc.venue || doc.county || 'Kenya'}`,
-                startsAt: new Date(doc.startsAt).toISOString(),
-                venue: doc.venue || doc.town || doc.county || 'Kenya',
-                city: doc.town || doc.county || 'Nairobi',
-                locationFull: [doc.venue, doc.town || doc.county, 'Kenya'].filter(Boolean).join(', '),
-                category: doc.category || 'Featured Event',
-                host: doc.organizer || doc.discoverySource || 'Ticketsasa Official Organizer',
-                imageUrl: doc.image?.url || '/assets/real/DzLV4G9UWo-1790859483.jpg',
-                remoteImageUrl: doc.image?.url || null,
-                sourceUrl: doc.ticketPurchaseUrl || doc.originalUrl || null,
-                source: doc.discoverySource || 'Ticketsasa Discovery',
-                startingPrice: doc.confirmedPriceKes ?? doc.estimatedPriceKes ?? 1000,
-                ticketCategories: doc.ticketCategories || []
-            }));
+            const discoveredEvents = (discoveredDocs || [])
+                .filter(doc => !isRssNewsListing(doc) && !isEventExpired(doc, nowMs))
+                .map(doc => importedEvent({
+                    id: doc.externalId || String(doc._id),
+                    title: doc.name,
+                    description: doc.description || `${doc.name} in ${doc.venue || doc.county || 'Kenya'}`,
+                    startsAt: new Date(doc.startsAt).toISOString(),
+                    endsAt: doc.endsAt ? new Date(doc.endsAt).toISOString() : null,
+                    venue: doc.venue || doc.town || doc.county || 'Kenya',
+                    city: doc.town || doc.county || 'Nairobi',
+                    locationFull: [doc.venue, doc.town || doc.county, 'Kenya'].filter(Boolean).join(', '),
+                    category: doc.category || 'Featured Event',
+                    host: doc.organizer || doc.discoverySource || 'External Organizer',
+                    imageUrl: doc.image?.url || '/assets/real/DzLV4G9UWo-1790859483.jpg',
+                    remoteImageUrl: doc.image?.url || null,
+                    sourceUrl: doc.ticketPurchaseUrl || doc.originalUrl || null,
+                    source: doc.discoverySource || 'Verified Discovery',
+                    startingPrice: doc.confirmedPriceKes ?? doc.estimatedPriceKes ?? null,
+                    ticketCategories: doc.ticketCategories || []
+                }))
+                .filter(Boolean);
 
             const mergedEvents = mergeDeduplicatedEvents(
                 [
                     organizerEvents,
-                    ticketsasaEvents
-                        .filter(event => Date.parse(event.startsAt) > Date.now())
-                        .map(event => {
-                            const tiers = buildAutoEventTiers(event);
-                            const startingPrice = tiers.length ? Math.min(...tiers.map(t => t.priceKes)) : (event.startingPrice ?? 1000);
-                            return { ...event, tiers, startingPrice, checkout: true, onSale: true, ticketStatus: 'on-sale' };
-                        }),
                     remoteEvents,
                     ...providerEvents,
                     discoveredEvents
                 ],
                 cancelledSet
-            ).filter(event => !isRemovedVenue(event));
+            ).filter(event => !isRemovedVenue(event) && !isEventExpired(event, nowMs) && !isRssNewsListing(event));
+
+            const dynamicSliders = mergedEvents
+                .filter(ev => Boolean(ev.imageUrl || ev.remoteImageUrl))
+                .slice(0, 8)
+                .map(ev => ({
+                    eventId: ev.id,
+                    title: ev.title,
+                    priceKes: ev.startingPrice,
+                    imageUrl: ev.imageUrl || ev.remoteImageUrl,
+                    startsAt: ev.startsAt,
+                    expiresAt: ev.expiresAt || ev.endsAt || ev.startsAt,
+                    isExternal: Boolean(ev.isExternal),
+                    source: ev.source || 'Ticketsassa'
+                }));
 
             const result = {
                 events: mergedEvents,
-                sliders: ticketsasaSliders.filter(slider => !isRemovedVenue(slider)),
+                sliders: dynamicSliders,
                 updatedAt: updatedAts.filter(Boolean).sort().at(-1) ?? null,
                 providerStatuses,
                 allocationStatus,

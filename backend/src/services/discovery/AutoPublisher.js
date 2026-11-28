@@ -62,7 +62,9 @@ async function publishEvents(candidates = [], sourceName, settings = {}) {
         const check = validateEvent(item, rules);
         if (!check.valid) continue;
 
-        const approvalStatus = existing?.approvalStatus === 'rejected'
+        const { isRssNewsListing } = require('../eventExpiration');
+        const isRssItem = isRssNewsListing({ ...item, discoverySource: sourceName });
+        const approvalStatus = (existing?.approvalStatus === 'rejected' || isRssItem)
             ? 'rejected'
             : 'approved';
 
@@ -110,8 +112,8 @@ async function publishEvents(candidates = [], sourceName, settings = {}) {
             image: preservedImage,
             discoverySource: existing?.discoverySource || sourceName,
             approvalStatus,
-            authorizedToSell: true,
-            availabilityStatus: 'available',
+            authorizedToSell: false,
+            availabilityStatus: isRssItem ? 'rejected' : 'external',
             autoPublished: approvalStatus === 'approved' && existing?.approvalStatus !== 'approved',
             publishedAt: approvalStatus === 'approved' ? (existing?.publishedAt || new Date()) : existing?.publishedAt || null,
             missingFields: check.missingFields,
@@ -352,6 +354,10 @@ async function publishHolidays(candidates = [], sourceName, settings = {}) {
 
 async function unpublishExpiredListings() {
     const now = new Date();
+    const { expirePastEvents } = require('../eventExpiration');
+    const sweep = await expirePastEvents({ force: true, now: now.getTime() }).catch(() => ({
+        expiredOrganizerCount: 0, expiredDiscoveredCount: 0, rejectedRssCount: 0
+    }));
     const evRes = await DiscoveredEvent.deleteMany({
         $or: [
             { expired: true },

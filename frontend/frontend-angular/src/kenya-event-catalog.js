@@ -64,6 +64,8 @@ class KenyaEventCatalog extends HTMLElement {
             img.is-ready { opacity: 1; }
             article:hover img { transform: scale(1.04); }
             .cat-badge { position: absolute; top: .6rem; left: .6rem; background: rgba(15,23,42,0.78); color: #fff; font-size: .68rem; font-weight: 700; padding: .2rem .55rem; border-radius: .35rem; backdrop-filter: blur(4px); }
+            .src-badge { position: absolute; top: .6rem; right: .6rem; background: rgba(255,255,255,0.92); color: #0f172a; font-size: .64rem; font-weight: 800; padding: .2rem .5rem; border-radius: .35rem; border: 1px solid rgba(15,23,42,0.1); }
+            .src-badge.direct { background: rgba(5,150,105,0.92); color: #fff; border-color: transparent; }
             .details { padding: 1rem; display: flex; flex-direction: column; gap: .35rem; flex: 1; }
             time { color: #D81A21; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
             h3 { font-size: 1rem; font-weight: 800; color: #0f172a; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -71,8 +73,10 @@ class KenyaEventCatalog extends HTMLElement {
             .price-row { margin-top: auto; padding-top: .65rem; border-top: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
             .price-text { font-size: .85rem; font-weight: 800; color: #0f172a; }
             .price-text span { font-weight: 500; color: #64748b; font-size: .75rem; margin-right: .2rem; }
-            .book-link { display: inline-flex; align-items: center; justify-content: center; background: #D81A21; color: white; text-decoration: none; font-size: .75rem; font-weight: 700; padding: .4rem .75rem; border-radius: .45rem; transition: background .15s; }
+            .book-link { display: inline-flex; align-items: center; justify-content: center; background: #D81A21; color: white; text-decoration: none; font-size: .75rem; font-weight: 700; padding: .4rem .75rem; border-radius: .45rem; transition: background .15s; white-space: nowrap; }
             .book-link:hover { background: #b9151b; }
+            .book-link.external { background: #0f172a; }
+            .book-link.external:hover { background: #1e293b; }
             .book-link.disabled { background: #aaa; color: #666; cursor: default; pointer-events: none; }
             .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; margin-top: 2rem; }
             button { min-height: 40px; border: 1px solid #cbd5e1; padding: .45rem .9rem; border-radius: .5rem; background: white; font: inherit; font-size: .85rem; font-weight: 700; color: #334155; cursor: pointer; transition: all .15s; }
@@ -101,11 +105,13 @@ class KenyaEventCatalog extends HTMLElement {
 
     connectedCallback() {
         try {
-            const cached = sessionStorage.getItem('ts_kenya_events_v1');
+            sessionStorage.removeItem('ts_kenya_events_v1');
+            const cached = sessionStorage.getItem('ts_kenya_events_v2');
             if (cached) {
                 const parsed = JSON.parse(cached);
                 if (Array.isArray(parsed?.events) && parsed.events.length) {
-                    this.events = parsed.events;
+                    const nowMs = Date.now();
+                    this.events = parsed.events.filter(ev => !this.isExpired(ev, nowMs));
                     this.feedStatus = 'live';
                     if (typeof window.onTicketsasaCatalogLoaded === 'function') {
                         window.onTicketsasaCatalogLoaded(this.events, parsed.sliders);
@@ -116,6 +122,18 @@ class KenyaEventCatalog extends HTMLElement {
         } catch {}
         this.refresh();
         this.timer = setInterval(() => this.refresh(), POLL_MS);
+    }
+
+    isExpired(event, nowMs = Date.now()) {
+        const expRaw = event?.expiresAt || event?.endsAt;
+        if (expRaw) {
+            const expMs = Date.parse(expRaw);
+            if (Number.isFinite(expMs)) return expMs <= nowMs;
+        }
+        const startMs = Date.parse(event?.startsAt || '');
+        if (!Number.isFinite(startMs)) return true;
+        const effectiveEnd = event?.dateOnly === true ? startMs + 86_400_000 : startMs;
+        return effectiveEnd <= nowMs;
     }
 
     disconnectedCallback() {
@@ -192,7 +210,7 @@ class KenyaEventCatalog extends HTMLElement {
                 window.onTicketsasaCatalogLoaded(this.events, data.sliders);
             }
             try {
-                sessionStorage.setItem('ts_kenya_events_v1', JSON.stringify({ events: this.events, sliders: data.sliders }));
+                sessionStorage.setItem('ts_kenya_events_v2', JSON.stringify({ events: this.events, sliders: data.sliders }));
             } catch {}
         } catch {
             if (request.signal.aborted) return;
@@ -209,8 +227,8 @@ class KenyaEventCatalog extends HTMLElement {
         const nowMs = Date.now();
         const mode = this.filterMode || 'all';
         const events = this.events.filter(event => {
+            if (this.isExpired(event, nowMs)) return false;
             const startMs = Date.parse(event.startsAt);
-            if (!(startMs > nowMs)) return false;
             if (mode === 'weekend') {
                 const day = new Date(startMs).getDay();
                 if (![5, 6, 0].includes(day)) return false;
@@ -317,6 +335,11 @@ class KenyaEventCatalog extends HTMLElement {
             if (event.category) {
                 wrap.append(element('span', event.category, { class: 'cat-badge' }));
             }
+            if (event.checkout && !event.isExternal) {
+                wrap.append(element('span', 'Direct M-Pesa', { class: 'src-badge direct' }));
+            } else if (event.source) {
+                wrap.append(element('span', `Via ${event.source}`, { class: 'src-badge' }));
+            }
             card.append(wrap);
         }
         const details = element('div', '', { class: 'details' });
@@ -328,7 +351,7 @@ class KenyaEventCatalog extends HTMLElement {
             ? 'Free Entry'
             : priceAmount != null
                 ? `KES ${Number(priceAmount).toLocaleString('en-KE')}`
-                : 'Price unavailable';
+                : 'See event';
 
         details.append(
             element('time', dateLabel, { datetime: event.startsAt }),
@@ -339,7 +362,7 @@ class KenyaEventCatalog extends HTMLElement {
         const priceRow = element('div', '', { class: 'price-row' });
         const priceNode = element('div', '', { class: 'price-text' });
         if (!isFree && priceAmount != null) {
-            priceNode.append(element('span', 'Starting '), document.createTextNode(priceFormatted));
+            priceNode.append(element('span', 'From '), document.createTextNode(priceFormatted));
         } else {
             priceNode.textContent = priceFormatted;
         }
@@ -347,7 +370,11 @@ class KenyaEventCatalog extends HTMLElement {
 
         const url = new URL(this.storefront ?? location.href);
         url.search = new URLSearchParams({ view: 'events', event: event.id }).toString();
-        const link = element('a', 'Buy tickets', { href: url.href, class: 'book-link' });
+        const isDirect = Boolean(event.checkout && !event.isExternal);
+        const link = element('a', isDirect ? 'Buy tickets' : 'View event', {
+            href: url.href,
+            class: isDirect ? 'book-link' : 'book-link external'
+        });
         priceRow.append(link);
         details.append(priceRow);
         card.append(details);

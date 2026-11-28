@@ -63,6 +63,7 @@ router.get('/overview', async (req, res, next) => {
         let liveOrders = overviewCache.liveOrders;
         const forceFresh = req.query?.fresh === '1';
         if (storageAvailable && (forceFresh || Date.now() - overviewCache.at > 1500)) {
+            await require('../services/eventExpiration').expirePastEvents({ force: forceFresh }).catch(() => {});
             const [evRes, ordRes] = await Promise.all([
                 collection('commerce_events').find({}, { projection: { _id: 0 }, maxTimeMS: 6000 }).sort({ startsAt: -1 }).toArray().catch(() => null),
                 collection('commerce_orders').find({ mode: 'live' }, { maxTimeMS: 6000 }).sort({ createdAt: -1 }).toArray().catch(() => null)
@@ -115,6 +116,8 @@ router.patch('/events/:id', route(async (req, res) => {
         patch.startsAt = new Date(parsedStart).toISOString();
         patch.salesClose = patch.startsAt;
         patch.salesOpen = new Date(Math.min(Date.now(), parsedStart - 60000)).toISOString();
+        patch.expiredAt = null;
+        if (status === undefined) patch.status = 'published';
     }
     if (!Object.keys(patch).length) {
         return res.status(400).json({ message: 'Provide a status or new start date to update.' });
@@ -132,7 +135,8 @@ router.patch('/events/:id', route(async (req, res) => {
     overviewCache.at = 0;
     try { req.app?.locals?.eventCatalog?.invalidateCache?.(); } catch {}
     try { require('./eventRoutes').catalog?.invalidateCache?.(); } catch {}
-    const isPast = Date.parse(updated.startsAt) <= Date.now();
+    try { require('../controllers/ticketController').clearTicketCache?.(); } catch {}
+    const isPast = require('../services/eventExpiration').isEventExpired(updated);
     res.json({ success: true, event: updated, isPast });
 }));
 

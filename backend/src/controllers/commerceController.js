@@ -317,21 +317,15 @@ exports.createOrder = handler(async (req, res) => {
         }
         const id = item?.tierKey ?? item?.productKey;
         const key = inventoryKey(kind, id);
-        if (!inventory.has(key) && kind === 'ticket' && typeof id === 'string' && id.trim()) {
-            const fallbackPrice = Math.max(1, Math.min(1000000, Math.round(Number(item.unitPriceKes) || 1000)));
-            inventory.set(key, {
-                tierKey: id.trim(),
-                title: String(item.title || 'General Admission').trim().slice(0, 120),
-                eventTitle: String(item.eventTitle || 'Ticketsasa Event').trim().slice(0, 200),
-                priceKes: fallbackPrice,
-                priceUsd: round(fallbackPrice / 125),
-                published: true,
-                designatedGate: 'Gate A',
-                remainingAllocation: 1000,
-                stock: 1000
-            });
+        if (!inventory.has(key)) {
+            const allManaged = await require('../routes/publishedEvents').events().catch(() => []);
+            const matchedEvent = allManaged.find(ev => Array.isArray(ev.tiers) && ev.tiers.some(t => t.tierKey === id));
+            if (matchedEvent && require('../services/eventExpiration').isEventExpired(matchedEvent)) {
+                reject(410, 'This event has ended and tickets are no longer on sale.');
+            }
+            reject(400, 'This ticket is not available for direct M-Pesa checkout on Ticketsassa.');
         }
-        if (!inventory.has(key) || !Number.isSafeInteger(item.quantity) || item.quantity < 1) reject(400, 'Invalid item or quantity.');
+        if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) reject(400, 'Invalid item or quantity.');
         const expectedPrice = item.unitPriceKes ?? inventory.get(key).priceKes;
         if (displayedPrices.has(key) && displayedPrices.get(key) !== expectedPrice) reject(400, 'Ticket prices in the cart do not match.');
         displayedPrices.set(key, expectedPrice);

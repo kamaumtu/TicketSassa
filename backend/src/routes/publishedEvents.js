@@ -7,30 +7,35 @@ const { collection } = require('../services/commerceDb');
 const router = express.Router();
 const { isConnected } = require('../config/db');
 const { route } = require('../services/http');
-const { ticketsasaEvents } = require('../config/ticketsasaEvents');
 const { buildAutoEventTiers } = require('../services/eventAllocations');
+const { eventExpiresAtMs, isEventExpired, expirePastEvents } = require('../services/eventExpiration');
 
 function toPublishedEvent(ev) {
-    const tiers = buildAutoEventTiers(ev);
+    const tiers = Array.isArray(ev.tiers) && ev.tiers.length ? ev.tiers : buildAutoEventTiers(ev);
     const startingPrice = tiers.length
-        ? Math.min(...tiers.map(t => t.priceKes))
+        ? Math.min(...tiers.map(t => Number(t.priceKes) || 0))
         : (ev.startingPrice ?? ev.price?.amount ?? 1000);
+    const expMs = eventExpiresAtMs(ev);
     return {
         ...ev,
         id: ev.id,
         title: ev.title,
         venue: ev.locationFull || ev.venue || ev.city || 'Kenya',
         description: ev.description || [ev.title, ev.locationFull || ev.venue || ev.city].filter(Boolean).join(' · '),
-        salesOpen: ev.salesOpen && Date.parse(ev.salesOpen) <= Date.now() ? ev.salesOpen : '2026-01-01T00:00:00.000Z',
-        salesClose: ev.startsAt,
+        salesOpen: ev.salesOpen || '2026-01-01T00:00:00.000Z',
+        salesClose: ev.salesClose || ev.endsAt || ev.startsAt,
         startsAt: ev.startsAt,
+        endsAt: ev.endsAt || null,
+        expiresAt: Number.isFinite(expMs) ? new Date(expMs).toISOString() : ev.startsAt,
         formattedDate: ev.formattedDate,
         startAtLabel: ev.startAtLabel,
         image: ev.image || ev.imageUrl || null,
         imageUrl: ev.imageUrl || ev.image || null,
         remoteImageUrl: ev.remoteImageUrl || ev.imageUrl || ev.image || null,
         category: ev.category || 'Featured Event',
-        host: ev.host || ev.source || 'Ticketsasa Official Organizer',
+        host: ev.host || ev.source || 'Ticketsassa Official Organizer',
+        isOrganizerEvent: ev.allocationExpiresAt === undefined,
+        isExternal: false,
         startingPrice,
         isFree: Boolean(ev.isFree),
         status: ev.status || 'published',
@@ -41,25 +46,16 @@ function toPublishedEvent(ev) {
 }
 
 async function events() {
-    const [dbEvents, catalogData] = await Promise.all([
-        collection('commerce_events').find({}, { projection: { _id: 0 }, maxTimeMS: 6000 }).sort({ startsAt: 1 }).toArray().catch(() => []),
-        Promise.resolve().then(() => require('./eventRoutes').catalog?.get()).catch(() => null)
-    ]);
+    await expirePastEvents().catch(() => {});
+    const dbEvents = await collection('commerce_events')
+        .find({}, { projection: { _id: 0 }, maxTimeMS: 6000 })
+        .sort({ startsAt: 1 })
+        .toArray()
+        .catch(() => []);
     const byId = new Map();
-    for (const ev of ticketsasaEvents) {
-        byId.set(ev.id, toPublishedEvent(ev));
-    }
-    for (const ev of (catalogData?.events || [])) {
-        if (ev?.id) byId.set(ev.id, toPublishedEvent({ ...byId.get(ev.id), ...ev }));
-    }
     for (const ev of dbEvents) {
         if (ev?.id) {
-            const existing = byId.get(ev.id);
-            byId.set(ev.id, toPublishedEvent({
-                ...existing,
-                ...ev,
-                tiers: ev.tiers?.length ? ev.tiers : existing?.tiers
-            }));
+            byId.set(ev.id, toPublishedEvent(ev));
         }
     }
     return [...byId.values()]
@@ -72,13 +68,13 @@ function visible(event) {
 }
 
 function onSale(event, now = Date.now()) {
-    return !event.discoveryOnly && visible(event) && Date.parse(event.startsAt) > now && withinSalesWindow(event, now) &&
+    return !event.discoveryOnly && visible(event) && !isEventExpired(event, now) && withinSalesWindow(event, now) &&
         Array.isArray(event.tiers) && event.tiers.some(tier => tier.remainingAllocation > 0);
 }
 
 function withinSalesWindow(event, now) {
     const open = event.salesOpen ? Date.parse(event.salesOpen) : 0;
-    const close = event.salesClose ? Date.parse(event.salesClose) : Date.parse(event.startsAt);
+    const close = event.salesClose ? Date.parse(event.salesClose) : eventExpiresAtMs(event);
     return (!Number.isFinite(open) || open <= now) && (!Number.isFinite(close) || now < close);
 }
 
@@ -87,8 +83,11 @@ router.get('/', route(async (req, res) => {
         try { require('./eventRoutes').catalog?.invalidateCache?.(); } catch {}
     }
     const now = Date.now();
-    res.set('Cache-Control', 'no-cache').json({ data: (await events()).filter(event => visible(event) && Date.parse(event.startsAt) > now)
-        .map(event => ({ ...event, onSale: onSale(event) })) });
+    res.set('Cache-Control', 'no-cache').json({
+        data: (await events())
+            .filter(event => visible(event) && !isEventExpired(event, now))
+            .map(event => ({ ...event, onSale: onSale(event, now) }))
+    });
 }));
 
 async function publishEvent(req, res) {
@@ -162,6 +161,7 @@ async function publishEvent(req, res) {
     }
     try { req.app?.locals?.eventCatalog?.invalidateCache?.(); } catch {}
     try { require('./eventRoutes').catalog?.invalidateCache?.(); } catch {}
+    try { require('../controllers/ticketController').clearTicketCache?.(); } catch {}
     res.status(201).json({ data: event });
 }
 

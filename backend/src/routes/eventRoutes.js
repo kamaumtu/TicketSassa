@@ -29,9 +29,10 @@ async function upcomingEvents() {
     const [catalogData, managed] = await Promise.all([catalog.get(), events()]);
     const entries = new Map(catalogData.events.map(event => [event.id,
         { ...event, eventDate: event.startsAt, bannerImageUrl: event.imageUrl }]));
+    const { isEventExpired } = require('../services/eventExpiration');
     for (const event of managed) {
         if (event.source) continue;
-        if (!visible(event) || Date.parse(event.startsAt) <= Date.now()) continue;
+        if (!visible(event) || isEventExpired(event)) continue;
         entries.set(event.id, { ...entries.get(event.id), id: event.id, title: event.title,
             description: event.description, venue: event.venue, eventDate: event.startsAt,
             startsAt: event.startsAt, bannerImageUrl: event.image, checkout: onSale(event) });
