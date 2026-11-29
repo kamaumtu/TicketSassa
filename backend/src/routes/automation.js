@@ -86,8 +86,8 @@ publicRouter.get('/public/catalog', route(async (req, res) => {
     const eventFilter = {
         approvalStatus: 'approved',
         expired: false,
-        externalId: { $not: /^rss-ev:/i },
-        discoverySource: { $not: /google news|\brss\b/i },
+        externalId: { $not: /^(?:rss-ev:|ticketsasa-)/i },
+        discoverySource: { $not: /google news|\brss\b|^ticketsasa$/i },
         $or: [
             { endsAt: { $ne: null, $gt: now } },
             { endsAt: null, startsAt: { $gt: now } }
@@ -675,7 +675,7 @@ adminRouter.post('/holidays', route(async (req, res) => {
         return res.status(400).json({ message: 'Package title, destination and price per person are required.' });
     }
     const conv = await convertToKes(pricePerPerson, currency);
-    const imgUrl = imageUrl?.trim() || CATEGORY_PLACEHOLDER_IMAGES['Family & Community Events'].url;
+    const imgUrl = imageUrl?.trim() || '/assets/holidays/beach-holidays.jpg';
     const doc = await HolidayPackage.create({
         externalId: 'holiday:' + randomUUID(),
         title,

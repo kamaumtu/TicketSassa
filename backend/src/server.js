@@ -111,6 +111,8 @@ app.use(cors({
 app.use('/api/published-events', require('./routes/publishedEvents').router);
 app.post('/api/admin/events', adminOnly, express.json({ limit: '2mb' }));
 app.use('/api/admin/blog', adminOnly, express.json({ limit: '2mb' }));
+app.use('/api/admin/submissions', adminOnly, express.json({ limit: '2mb' }));
+app.use('/api/event-submissions', express.json({ limit: '2mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -162,7 +164,9 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/passes', passRoutes);
 app.use('/api/travel', travelRoutes);
 const { publicBlogRouter, adminBlogRouter } = require('./routes/blogRoutes');
+const { publicSubmissionRouter, adminSubmissionRouter } = require('./routes/eventSubmissionRoutes');
 app.use('/api/blog', publicBlogRouter);
+app.use('/api/event-submissions', publicSubmissionRouter);
 app.use('/api/automation', automationPublicRoutes);
 
 // Storefront is hosted on Cloudflare Workers in production; Render serves API, Socket.IO, and protected Admin/Staff tools.
@@ -227,6 +231,7 @@ function adminOnly(req, res, next) {
     return res.sendStatus(401);
 }
 app.use('/api/admin/blog', adminOnly, adminBlogRouter);
+app.use('/api/admin/submissions', adminOnly, adminSubmissionRouter);
 app.use('/api/admin/automation', adminOnly, automationAdminRoutes);
 app.use('/api/admin', adminOnly, require('./routes/admin'));
 app.use('/admin-ui', adminOnly, express.static(resolve(publicRoot, 'admin-ui/dist'), {

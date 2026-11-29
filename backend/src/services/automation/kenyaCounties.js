@@ -101,17 +101,17 @@ const HOLIDAY_DESTINATIONS = [
 ];
 
 const CATEGORY_PLACEHOLDER_IMAGES = {
-    'Concerts & Music Festivals': { url: '/assets/real/QZGqWDTxBF-1791963807.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'Football & Sporting Events': { url: '/assets/real/SzYy0XWlBI-1792688119.png', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'University & Campus Events': { url: '/assets/real/61JOc0e8b5-1793268189.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'Conferences & Exhibitions': { url: '/assets/real/DzLV4G9UWo-1790859483.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'Comedy Shows': { url: '/assets/real/g4Gi3xRTDO-1793174308.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'Cultural Festivals': { url: '/assets/real/GAzVjovyNO-1794384397.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'Church Events': { url: '/assets/real/aeIvhrxstM-1793471602.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'Nightlife & Entertainment': { url: '/assets/real/back-and-forth-party.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'Business Events': { url: '/assets/real/DzLV4G9UWo-1790859483.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'Workshops & Seminars': { url: '/assets/real/DzLV4G9UWo-1790859483.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
-    'Family & Community Events': { url: '/assets/real/lheAq1Zpc0-1794303741.jpg', source: 'Ticketsasa Media Library', attribution: 'Ticketsasa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' }
+    'Concerts & Music Festivals': { url: '/assets/hustlesasa/cat-concerts-live-music.webp', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'Football & Sporting Events': { url: '/assets/images/category-sports.svg', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'University & Campus Events': { url: '/assets/hustlesasa/cat-education.webp', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'Conferences & Exhibitions': { url: '/assets/hustlesasa/cat-networking-conf.webp', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'Comedy Shows': { url: '/assets/hustlesasa/cat-film-theatre.jpg', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'Cultural Festivals': { url: '/assets/hustlesasa/cat-arts-crafts.webp', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'Church Events': { url: '/assets/hustlesasa/cat-community.webp', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'Nightlife & Entertainment': { url: '/assets/hustlesasa/cat-concerts-live-music.webp', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'Business Events': { url: '/assets/hustlesasa/cat-networking-conf.webp', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'Workshops & Seminars': { url: '/assets/hustlesasa/cat-education.webp', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' },
+    'Family & Community Events': { url: '/assets/hustlesasa/cat-community.webp', source: 'Ticketsassa Media Library', attribution: 'Ticketsassa Category Placeholder', license: 'Platform Licensed Asset', kind: 'category_placeholder' }
 };
 
 function detectCounty(text) {

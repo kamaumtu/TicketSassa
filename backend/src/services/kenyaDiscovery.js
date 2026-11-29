@@ -18,10 +18,10 @@ const KENYA_REGIONS = [
 ];
 
 const LOGICAL_EVENT_IMAGES = [
-    { pattern: /motorsport|rally|drift|race|lap|sport|boxing|padel|tennis|run|walk|fitness/i, image: '/assets/real/SzYy0XWlBI-1792688119.png' },
-    { pattern: /beach|coast|pool|pwani|kilifi|diani|mombasa|watamu|lamu|swim|baobab/i, image: '/assets/real/GAzVjovyNO-1794384397.jpg' },
-    { pattern: /rock|live|concert|fest|festival|rave|house|amapiano|dancehall|dj|music|strings|candlelight|karaoke|latin|party/i, image: '/assets/real/QZGqWDTxBF-1791963807.jpg' },
-    { pattern: /fashion|art|culture|gala|miss|food|wine|social|strings/i, image: '/assets/real/61JOc0e8b5-1793268189.jpg' }
+    { pattern: /motorsport|rally|drift|race|lap|sport|boxing|padel|tennis|run|walk|fitness/i, image: '/assets/images/category-sports.svg' },
+    { pattern: /beach|coast|pool|pwani|kilifi|diani|mombasa|watamu|lamu|swim|baobab/i, image: '/assets/holidays/beach-holidays.jpg' },
+    { pattern: /rock|live|concert|fest|festival|rave|house|amapiano|dancehall|dj|music|strings|candlelight|karaoke|latin|party/i, image: '/assets/hustlesasa/cat-concerts-live-music.webp' },
+    { pattern: /fashion|art|culture|gala|miss|food|wine|social|strings/i, image: '/assets/hustlesasa/cat-arts-crafts.webp' }
 ];
 
 function detectRegion(text) {
@@ -39,7 +39,7 @@ function logicalEventImage(event) {
     for (const rule of LOGICAL_EVENT_IMAGES) {
         if (rule.pattern.test(text)) return rule.image;
     }
-    return '/assets/real/DzLV4G9UWo-1790859483.jpg';
+    return '/assets/hustlesasa/cat-community.webp';
 }
 
 function estimateEventTickets(event) {
@@ -88,7 +88,7 @@ const KENYA_FLIGHT_ROUTES = [
         route: 'NBO → MBA',
         duration: '1h 00m Non-Stop',
         imageUrl: '/assets/airlines/kenya-airways.svg',
-        destinationImage: '/assets/real/GAzVjovyNO-1794384397.jpg',
+        destinationImage: '/assets/holidays/dest-mombasa.jpg',
         economyKes: 7800,
         businessKes: 19500
     },
@@ -101,7 +101,7 @@ const KENYA_FLIGHT_ROUTES = [
         route: 'NBO → MBA',
         duration: '1h 00m Non-Stop',
         imageUrl: '/assets/airlines/jambojet.svg',
-        destinationImage: '/assets/real/GAzVjovyNO-1794384397.jpg',
+        destinationImage: '/assets/holidays/dest-mombasa.jpg',
         economyKes: 5900,
         businessKes: 11500
     },
@@ -114,7 +114,7 @@ const KENYA_FLIGHT_ROUTES = [
         route: 'WIL → UKA',
         duration: '1h 05m Non-Stop',
         imageUrl: '/assets/airlines/skyward.svg',
-        destinationImage: '/assets/real/lheAq1Zpc0-1794303741.jpg',
+        destinationImage: '/assets/holidays/dest-diani.jpg',
         economyKes: 7200,
         businessKes: 13800
     },
@@ -127,7 +127,7 @@ const KENYA_FLIGHT_ROUTES = [
         route: 'NBO → KIS',
         duration: '0h 50m Non-Stop',
         imageUrl: '/assets/airlines/kenya-airways.svg',
-        destinationImage: '/assets/real/aeIvhrxstM-1793471602.jpg',
+        destinationImage: '/assets/holidays/city-breaks.jpg',
         economyKes: 6500,
         businessKes: 16200
     },
@@ -140,7 +140,7 @@ const KENYA_FLIGHT_ROUTES = [
         route: 'NBO → EDL',
         duration: '0h 50m Non-Stop',
         imageUrl: '/assets/airlines/jambojet.svg',
-        destinationImage: '/assets/real/DzLV4G9UWo-1790859483.jpg',
+        destinationImage: '/assets/holidays/city-breaks.jpg',
         economyKes: 6300,
         businessKes: 11900
     },
@@ -153,7 +153,7 @@ const KENYA_FLIGHT_ROUTES = [
         route: 'NBO → MYD',
         duration: '1h 10m Non-Stop',
         imageUrl: '/assets/airlines/jambojet.svg',
-        destinationImage: '/assets/real/GAzVjovyNO-1794384397.jpg',
+        destinationImage: '/assets/holidays/dest-watamu.jpg',
         economyKes: 6900,
         businessKes: 12900
     },
@@ -166,7 +166,7 @@ const KENYA_FLIGHT_ROUTES = [
         route: 'WIL → LAU',
         duration: '1h 30m Non-Stop',
         imageUrl: '/assets/airlines/skyward.svg',
-        destinationImage: '/assets/real/g4Gi3xRTDO-1793174308.jpg',
+        destinationImage: '/assets/holidays/dest-lamu.jpg',
         economyKes: 8900,
         businessKes: 16500
     }
@@ -179,7 +179,7 @@ const KENYA_HOLIDAY_PACKAGES = [
         supplier: 'South Coast Hospitality',
         region: 'Diani',
         location: 'Diani Beach, Kwale County',
-        imageUrl: '/assets/real/lheAq1Zpc0-1794303741.jpg',
+        imageUrl: '/assets/holidays/dest-diani.jpg',
         standardKes: 28500,
         vipKes: 48000
     },
@@ -189,7 +189,7 @@ const KENYA_HOLIDAY_PACKAGES = [
         supplier: 'Mara Safari Lodges',
         region: 'Maasai Mara',
         location: 'Maasai Mara National Reserve, Narok',
-        imageUrl: '/assets/real/aeIvhrxstM-1793471602.jpg',
+        imageUrl: '/assets/holidays/dest-mara.jpg',
         standardKes: 38000,
         vipKes: 69500
     },
@@ -199,7 +199,7 @@ const KENYA_HOLIDAY_PACKAGES = [
         supplier: 'Mombasa Coastal Resorts',
         region: 'Mombasa',
         location: 'Nyali Beach, Mombasa',
-        imageUrl: '/assets/real/GAzVjovyNO-1794384397.jpg',
+        imageUrl: '/assets/holidays/dest-mombasa.jpg',
         standardKes: 21500,
         vipKes: 36000
     },
@@ -209,7 +209,7 @@ const KENYA_HOLIDAY_PACKAGES = [
         supplier: 'Rift Valley Resorts',
         region: 'Naivasha',
         location: 'Moi South Lake Road, Naivasha',
-        imageUrl: '/assets/real/g4Gi3xRTDO-1793174308.jpg',
+        imageUrl: '/assets/holidays/dest-naivasha.jpg',
         standardKes: 16800,
         vipKes: 29500
     },
@@ -219,7 +219,7 @@ const KENYA_HOLIDAY_PACKAGES = [
         supplier: 'Kilifi Coast Escapes',
         region: 'Watamu',
         location: 'Watamu Bay, Kilifi County',
-        imageUrl: '/assets/real/DzLV4G9UWo-1790859483.jpg',
+        imageUrl: '/assets/holidays/dest-watamu.jpg',
         standardKes: 31000,
         vipKes: 54000
     },
@@ -229,7 +229,7 @@ const KENYA_HOLIDAY_PACKAGES = [
         supplier: 'Lamu Archipelago Retreats',
         region: 'Lamu',
         location: 'Shela Beach, Lamu Island',
-        imageUrl: '/assets/real/61JOc0e8b5-1793268189.jpg',
+        imageUrl: '/assets/holidays/dest-lamu.jpg',
         standardKes: 34500,
         vipKes: 58000
     }

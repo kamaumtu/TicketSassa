@@ -19,7 +19,7 @@
     }
 
     function fastImg(rawUrl, fallbackType = 'event', thumb = true) {
-        const fallback = fallbackType === 'holiday' ? '/assets/holidays/beach-holidays.jpg' : '/assets/real/DzLV4G9UWo-1790859483.jpg';
+        const fallback = fallbackType === 'holiday' ? '/assets/holidays/beach-holidays.jpg' : '/assets/hustlesasa/cat-concerts-live-music.webp';
         const addThumb = (path) => {
             if (!thumb || path.includes('?') || !/\.(png|jpe?g)$/i.test(path)) return path;
             return path + '?thumb=1';
@@ -158,7 +158,7 @@
                 locationFull: [ev.venue, ev.town || ev.county, 'Kenya'].filter(Boolean).join(', '),
                 category: ev.category,
                 host: ev.organizer || ev.discoverySource || 'Ticketsasa Official Organizer',
-                imageUrl: ev.image?.url || '/assets/real/DzLV4G9UWo-1790859483.jpg',
+                imageUrl: ev.image?.url || '/assets/hustlesasa/cat-concerts-live-music.webp',
                 sourceUrl: ev.ticketPurchaseUrl || ev.originalUrl || null,
                 startingPrice: ev.confirmedPriceKes ?? ev.estimatedPriceKes ?? 1000,
                 checkout: true,
@@ -176,7 +176,7 @@
             const loadAttr = idx < 4 ? 'loading="eager" fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
             card.innerHTML = `
                 <div class="relative aspect-[16/10] img-shimmer overflow-hidden">
-                    <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(ev.name)}" ${loadAttr} class="w-full h-full object-cover" onerror="this.src='/assets/real/DzLV4G9UWo-1790859483.jpg'">
+                    <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(ev.name)}" ${loadAttr} class="w-full h-full object-cover" onerror="this.src='/assets/hustlesasa/cat-concerts-live-music.webp'">
                     <span class="absolute top-2 left-2 bg-slate-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded">${escapeHtml(ev.county)}</span>
                     <span class="absolute top-2 right-2 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">${escapeHtml(ev.ticketTypeLabel || 'Tickets Available')}</span>
                 </div>

@@ -30,7 +30,7 @@ const EDGE_CACHEABLE_PREFIXES = [
     '/api/automation/public/catalog'
 ];
 
-const FALLBACK_POSTER = '/assets/real/DzLV4G9UWo-1790859483.jpg';
+const FALLBACK_POSTER = '/assets/hustlesasa/cat-concerts-live-music.webp';
 const FALLBACK_HOLIDAY = '/assets/holidays/beach-holidays.jpg';
 
 function isPublicCacheableApi(method, pathname) {

@@ -8,9 +8,9 @@ const dayFormatter = new Intl.DateTimeFormat('en-KE', {
 });
 
 function accelerateImageUrl(rawUrl, thumb = true) {
-    if (!rawUrl) return '/assets/real/DzLV4G9UWo-1790859483.jpg' + (thumb ? '?thumb=1' : '');
+    if (!rawUrl) return '/assets/hustlesasa/cat-concerts-live-music.webp';
     const str = String(rawUrl).trim();
-    if (!str) return '/assets/real/DzLV4G9UWo-1790859483.jpg' + (thumb ? '?thumb=1' : '');
+    if (!str) return '/assets/hustlesasa/cat-concerts-live-music.webp';
     const addThumb = (path) => {
         if (!thumb || path.includes('?') || !/\.(png|jpe?g)$/i.test(path)) return path;
         return path + '?thumb=1';
@@ -167,7 +167,7 @@ class KenyaEventCatalog extends HTMLElement {
             const normalized = {
                 ...prev,
                 ...ev,
-                imageUrl: ev.imageUrl || ev.image || prev?.imageUrl || '/assets/real/DzLV4G9UWo-1790859483.jpg',
+                imageUrl: ev.imageUrl || ev.image || prev?.imageUrl || '/assets/hustlesasa/cat-concerts-live-music.webp',
                 locationFull: ev.locationFull || ev.venue || prev?.locationFull || ''
             };
             byId.set(ev.id, normalized);
@@ -326,7 +326,7 @@ class KenyaEventCatalog extends HTMLElement {
                 if (remoteFallback && image.getAttribute('src') !== remoteFallback) {
                     image.src = remoteFallback;
                 } else {
-                    image.src = '/assets/real/DzLV4G9UWo-1790859483.jpg';
+                    image.src = '/assets/hustlesasa/cat-concerts-live-music.webp';
                     markReady();
                 }
             }, { once: true });

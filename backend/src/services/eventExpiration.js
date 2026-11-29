@@ -33,17 +33,21 @@ function isRssNewsListing(event) {
     const source = String(event.discoverySource || event.source || '').toLowerCase();
     const url = String(event.sourceUrl || event.originalUrl || event.ticketPurchaseUrl || '').toLowerCase();
     if (id.startsWith('rss-ev:')) return true;
+    if (id.startsWith('ticketsasa-')) return true;
     if (source.includes('google news') || /\brss\b/.test(source)) return true;
     if (url.includes('news.google.com/')) return true;
     return false;
 }
+
+const REUSED_STATIC_POSTER_REGEX = /^\/assets\/real\/(?:GAzVjovyNO-1794384397|QZGqWDTxBF-1791963807|SzYy0XWlBI-1792688119|DzLV4G9UWo-1790859483|g4Gi3xRTDO-1793174308|aeIvhrxstM-1793471602|61JOc0e8b5-1793268189|lheAq1Zpc0-1794303741|back-and-forth-party|back-to-rock-5)\./i;
 
 let lastSweepAt = 0;
 
 /**
  * Sweeps past events in MongoDB (and fallback store):
  * 1. Marks published organizer events in `commerce_events` whose indicated date has passed as `status: 'expired'`.
- * 2. Marks past `DiscoveredEvent` records as `expired: true` and rejects RSS news headlines so they never show as bookable events.
+ * 2. Marks past `DiscoveredEvent` records as `expired: true`, removes/rejects RSS news & legacy static `ticketsasa-*` rows,
+ *    and replaces any reused third-party event poster placeholders (e.g. USIU) with clean generic category/holiday images.
  */
 async function expirePastEvents({ force = false, now = Date.now() } = {}) {
     if (!force && now - lastSweepAt < 60_000) {
@@ -89,8 +93,9 @@ async function expirePastEvents({ force = false, now = Date.now() } = {}) {
 
     if (isConnected()) {
         try {
-            const { DiscoveredEvent } = require('../models/automation');
-            const [expRes, rssRes] = await Promise.all([
+            const { DiscoveredEvent, HolidayPackage } = require('../models/automation');
+            const { CATEGORY_PLACEHOLDER_IMAGES } = require('./automation/kenyaCounties');
+            const [expRes, rssRes, reusedEvDocs, reusedHolRes] = await Promise.all([
                 DiscoveredEvent.updateMany(
                     {
                         expired: { $ne: true },
@@ -105,16 +110,32 @@ async function expirePastEvents({ force = false, now = Date.now() } = {}) {
                     {
                         approvalStatus: { $ne: 'rejected' },
                         $or: [
-                            { externalId: /^rss-ev:/i },
-                            { discoverySource: /google news|\brss\b/i },
+                            { externalId: /^(?:rss-ev:|ticketsasa-)/i },
+                            { discoverySource: /google news|\brss\b|^ticketsasa$/i },
                             { originalUrl: /news\.google\.com\//i }
                         ]
                     },
                     { $set: { approvalStatus: 'rejected', expired: true } }
+                ).catch(() => ({ modifiedCount: 0 })),
+                DiscoveredEvent.find(
+                    { 'image.url': REUSED_STATIC_POSTER_REGEX, expired: { $ne: true } },
+                    { _id: 1, category: 1 }
+                ).lean().catch(() => []),
+                HolidayPackage.updateMany(
+                    { 'image.url': REUSED_STATIC_POSTER_REGEX },
+                    { $set: { 'image.url': '/assets/holidays/beach-holidays.jpg', 'image.kind': 'category_placeholder' } }
                 ).catch(() => ({ modifiedCount: 0 }))
             ]);
+            for (const d of reusedEvDocs) {
+                const cleanImg = CATEGORY_PLACEHOLDER_IMAGES[d.category] || CATEGORY_PLACEHOLDER_IMAGES['Concerts & Music Festivals'];
+                await DiscoveredEvent.updateOne(
+                    { _id: d._id },
+                    { $set: { image: cleanImg } }
+                ).catch(() => {});
+            }
             expiredDiscoveredCount = expRes?.modifiedCount || 0;
             rejectedRssCount = rssRes?.modifiedCount || 0;
+            void reusedHolRes;
         } catch {}
     }
 

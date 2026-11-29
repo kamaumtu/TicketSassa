@@ -16,6 +16,7 @@ import {
 import { DiscoveryCenterPanel } from './discoveryCenterPanel';
 import { TravelOpsPanel } from './travelOpsPanel';
 import { BlogManagerPanel } from './blogPanel';
+import { SubmissionsPanel } from './submissionsPanel';
 import {
     AlertSoundKind,
     NotificationPermState,
@@ -62,6 +63,7 @@ const sections = [
     'Dashboard Overview',
     'Automated Discovery Center',
     'All Events',
+    'Event Submissions',
     'Ticket Management',
     'Blog Manager',
     'Flight Management',
@@ -92,6 +94,7 @@ const navGroups: { label: string; items: Section[] }[] = [
         label: 'Events & Content',
         items: [
             'All Events',
+            'Event Submissions',
             'Ticket Management',
             'Blog Manager'
         ]
@@ -952,6 +955,7 @@ function App() {
 
             {section === 'Dashboard Overview' && <AutomationOverview onNavigate={target => setSection(target as Section)} refreshKey={refreshKey} />}
             {section === 'Automated Discovery Center' && <DiscoveryCenterPanel />}
+            {section === 'Event Submissions' && <SubmissionsPanel storefrontUrl={data?.storefrontUrl} onPublished={() => void load(true)} />}
             {section === 'Ticket Management' && <TicketManagementPanel />}
             {section === 'Blog Manager' && <BlogManagerPanel storefrontUrl={data?.storefrontUrl} />}
             {section === 'Flight Management' && <FlightManagementPanel mode="manage" />}

@@ -1627,31 +1627,176 @@
     </div>
 
     <!-- ========================================================================= -->
-    <!-- VIEW 9: SELL YOUR EVENT (Ticketsassa Organizer Onboarding)                -->
+    <!-- VIEW 9: SELL YOUR EVENT (Complete Organizer Event Submission & Portal)    -->
     <!-- ========================================================================= -->
-    <div id="view-sell" tabindex="-1" class="tab-view hidden bg-slate-50 min-h-[70vh] py-10 px-4">
-        <div class="max-w-4xl mx-auto space-y-8">
+    <div id="view-sell" tabindex="-1" class="tab-view hidden bg-slate-50 min-h-[75vh] py-10 px-4">
+        <div class="max-w-5xl mx-auto space-y-8">
             <div class="text-xs text-slate-500">
                 <a href="javascript:void(0)" onclick="switchTab('events')" class="hover:text-[#D81A21]">Ticketsassa</a> &rsaquo; <span class="font-bold text-slate-900">Sell Your Event</span>
             </div>
-            <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10 space-y-6">
-                <div>
-                    <span class="text-xs font-extrabold uppercase tracking-wider text-[#D81A21]">For Kenyan Event Organizers</span>
-                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">Sell tickets fast with instant M-Pesa checkout &amp; QR gate scanning</h1>
-                </div>
-                <ol class="space-y-4 text-xs sm:text-sm text-slate-700 list-decimal pl-5">
-                    <li><strong>Share your event details:</strong> Event title, date &amp; time, venue, ticket tiers (Early Bird, Regular, VIP, Group), and your event poster.</li>
-                    <li><strong>Instant M-Pesa STK Push ticketing:</strong> Attendees pay directly from their phone and receive a scannable PDF QR ticket immediately upon confirmation.</li>
-                    <li><strong>Real-time sales tracking &amp; gate check-in:</strong> Track every verified payment and validate single-use QR tickets at the entrance to block duplicate screenshots.</li>
-                </ol>
-                <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div>
-                        <h3 class="font-extrabold text-base text-slate-900">Ready to list your upcoming event?</h3>
-                        <p class="text-xs text-slate-600 mt-0.5">Reach out to our team to get your event published quickly with zero upfront fees.</p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Left Column: Organizer Submission Form -->
+                <div class="lg:col-span-8 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+                    <div class="border-b border-slate-100 pb-4">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-[#D81A21]">For Kenyan Event Organizers</span>
+                        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">Submit your event &amp; sell tickets with instant M-Pesa</h1>
+                        <p class="text-xs sm:text-sm text-slate-600 mt-1">Fill out your event details, upload your poster, and set your ticket tiers. Once approved by our team, your event goes live with M-Pesa STK Push checkout and single-use QR gate passes.</p>
                     </div>
-                    <button type="button" id="sell-contact-btn" onclick="openSellSupportContact()" class="shrink-0 px-6 py-3 rounded-xl bg-[#D81A21] hover:bg-[#b9151b] text-white font-extrabold text-xs uppercase tracking-wider shadow transition">
-                        Contact Organizer Team
-                    </button>
+
+                    <div id="sell-submit-success" class="hidden rounded-2xl bg-emerald-50 border border-emerald-200 p-6 space-y-3">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Submission Received</div>
+                        <h2 id="sell-success-heading" class="text-xl font-black text-slate-900">Your event is queued for review</h2>
+                        <p id="sell-success-body" class="text-xs sm:text-sm text-slate-700"></p>
+                        <div class="pt-2 flex flex-wrap gap-3">
+                            <button type="button" onclick="resetSellEventForm()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">
+                                Submit Another Event
+                            </button>
+                            <button type="button" onclick="switchTab('events')" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition">
+                                Back to Upcoming Events
+                            </button>
+                        </div>
+                    </div>
+
+                    <form id="sell-event-form" onsubmit="handleSellEventSubmit(event)" class="space-y-6">
+                        <!-- 1. Organizer Contact -->
+                        <fieldset class="space-y-4 border-b border-slate-100 pb-5">
+                            <legend class="text-sm font-extrabold text-slate-900">1. Organizer Contact &amp; Payout</legend>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="sell-org-name" class="block text-xs font-bold text-slate-700 mb-1">Your Full Name *</label>
+                                    <input type="text" id="sell-org-name" required maxlength="120" placeholder="e.g. Jane Wanjiku" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                                <div>
+                                    <label for="sell-org-brand" class="block text-xs font-bold text-slate-700 mb-1">Organization / Brand</label>
+                                    <input type="text" id="sell-org-brand" maxlength="140" placeholder="e.g. Nairobi Live Collective" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                                <div>
+                                    <label for="sell-org-email" class="block text-xs font-bold text-slate-700 mb-1">Email Address *</label>
+                                    <input type="email" id="sell-org-email" required maxlength="200" placeholder="events@yourbrand.co.ke" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                                <div>
+                                    <label for="sell-org-phone" class="block text-xs font-bold text-slate-700 mb-1">Mobile / WhatsApp Number *</label>
+                                    <input type="tel" id="sell-org-phone" required placeholder="07XX XXX XXX" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="sell-org-payout" class="block text-xs font-bold text-slate-700 mb-1">M-Pesa Payout Number or Paybill / Till (optional)</label>
+                                    <input type="text" id="sell-org-payout" maxlength="30" placeholder="Defaults to your mobile number above" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <!-- 2. Event Details -->
+                        <fieldset class="space-y-4 border-b border-slate-100 pb-5">
+                            <legend class="text-sm font-extrabold text-slate-900">2. Event Details</legend>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="sm:col-span-2">
+                                    <label for="sell-ev-title" class="block text-xs font-bold text-slate-700 mb-1">Event Name *</label>
+                                    <input type="text" id="sell-ev-title" required maxlength="120" placeholder="e.g. Westlands Afro-Fusion Live" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                                <div>
+                                    <label for="sell-ev-category" class="block text-xs font-bold text-slate-700 mb-1">Category *</label>
+                                    <select id="sell-ev-category" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                        <option>Concerts &amp; Music Festivals</option>
+                                        <option>Nightlife &amp; Entertainment</option>
+                                        <option>Football &amp; Sporting Events</option>
+                                        <option>Comedy Shows</option>
+                                        <option>Cultural Festivals</option>
+                                        <option>Conferences &amp; Exhibitions</option>
+                                        <option>Business Events</option>
+                                        <option>University &amp; Campus Events</option>
+                                        <option>Family &amp; Community Events</option>
+                                        <option>Workshops &amp; Seminars</option>
+                                        <option>Church Events</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="sell-ev-county" class="block text-xs font-bold text-slate-700 mb-1">County / City *</label>
+                                    <input type="text" id="sell-ev-county" required maxlength="80" value="Nairobi" placeholder="e.g. Nairobi, Mombasa, Nakuru, Kisumu" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="sell-ev-venue" class="block text-xs font-bold text-slate-700 mb-1">Venue Name &amp; Address *</label>
+                                    <input type="text" id="sell-ev-venue" required maxlength="160" placeholder="e.g. KICC Grounds, City Hall Way, Nairobi" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                                <div>
+                                    <label for="sell-ev-start" class="block text-xs font-bold text-slate-700 mb-1">Event Start (EAT) *</label>
+                                    <input type="datetime-local" id="sell-ev-start" required class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                                <div>
+                                    <label for="sell-ev-end" class="block text-xs font-bold text-slate-700 mb-1">Event End (optional — auto-expires after)</label>
+                                    <input type="datetime-local" id="sell-ev-end" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="sell-ev-desc" class="block text-xs font-bold text-slate-700 mb-1">Event Description *</label>
+                                    <textarea id="sell-ev-desc" required rows="4" minlength="20" maxlength="4000" placeholder="Share lineup, doors-open time, age limit, dress code, and what attendees can expect..." class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm focus:border-[#D81A21] focus:outline-none"></textarea>
+                                </div>
+                                <div class="sm:col-span-2 space-y-2">
+                                    <label for="sell-ev-poster" class="block text-xs font-bold text-slate-700">Event Poster (auto-optimized to fast WebP)</label>
+                                    <input type="file" id="sell-ev-poster" accept="image/jpeg,image/png,image/webp" onchange="handleSellPosterSelect(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800">
+                                    <div id="sell-poster-preview-wrap" class="hidden flex items-center gap-3 pt-1">
+                                        <img id="sell-poster-preview" src="" alt="Poster preview" class="w-20 h-20 rounded-xl object-cover border border-slate-200">
+                                        <div class="text-xs text-slate-600 space-y-1">
+                                            <div id="sell-poster-meta" class="font-semibold text-emerald-700">Poster ready</div>
+                                            <button type="button" onclick="clearSellPoster()" class="text-rose-600 font-bold hover:underline">Remove poster</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <!-- 3. Ticket Tiers -->
+                        <fieldset class="space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <legend class="text-sm font-extrabold text-slate-900">3. Ticket Tiers &amp; Pricing</legend>
+                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                                    <input type="checkbox" id="sell-ev-free" onchange="toggleSellFreeEvent(this.checked)" class="rounded text-[#D81A21]">
+                                    <span>Free RSVP event</span>
+                                </label>
+                            </div>
+                            <div id="sell-tiers-list" class="space-y-3"></div>
+                            <button type="button" onclick="addSellTierRow()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 transition">
+                                + Add Ticket Tier
+                            </button>
+                        </fieldset>
+
+                        <p id="sell-submit-status" role="status" class="text-xs font-bold text-rose-700 min-h-[1rem]"></p>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                            <span class="text-[11px] text-slate-500">Zero upfront fees. Event automatically expires after its scheduled date.</span>
+                            <button type="submit" id="sell-submit-btn" class="px-7 py-3 rounded-xl bg-[#D81A21] hover:bg-[#b9151b] text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow transition">
+                                Submit Event for Review
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Right Column: How It Works + Approved Organizer Portal Link -->
+                <div class="lg:col-span-4 space-y-5">
+                    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+                        <h2 class="text-base font-extrabold text-slate-900">Why organizers choose Ticketsassa</h2>
+                        <ol class="space-y-3 text-xs text-slate-700 list-decimal pl-4">
+                            <li><strong>Instant M-Pesa STK Push:</strong> Attendees approve directly on their phone and get a PDF QR pass immediately.</li>
+                            <li><strong>Fast QR Gate Scanning:</strong> Single-use QR tickets block duplicate screenshots and keep entry lines moving.</li>
+                            <li><strong>Auto-Expiring Listings:</strong> Sales close automatically once your event starts or ends — no stale listings left behind.</li>
+                        </ol>
+                    </div>
+
+                    <div class="bg-slate-900 text-white rounded-3xl p-6 space-y-3 shadow-sm">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-rose-300">Approved Organizers</div>
+                        <h3 class="text-base font-extrabold">Already have organizer login?</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">Publish events directly, manage live ticket tiers, and track M-Pesa payouts in the Organizer Portal.</p>
+                        <a href="https://ticketsasa-live.onrender.com/organizer" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-xl bg-[#D81A21] hover:bg-[#b9151b] text-white font-extrabold text-xs uppercase tracking-wider transition">
+                            Open Organizer Portal &nearr;
+                        </a>
+                    </div>
+
+                    <div class="bg-rose-50 border border-rose-200 rounded-3xl p-6 space-y-3">
+                        <h3 class="font-extrabold text-sm text-slate-900">Need custom setup or gate hardware?</h3>
+                        <p class="text-xs text-slate-600">Hosting a large stadium concert or multi-day festival? Chat with our organizer onboarding desk.</p>
+                        <button type="button" id="sell-contact-btn" onclick="openSellSupportContact()" class="w-full px-4 py-2.5 rounded-xl border border-rose-300 bg-white hover:bg-rose-100 text-[#D81A21] font-extrabold text-xs uppercase tracking-wider transition">
+                            Contact Organizer Team
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1711,8 +1856,8 @@
         </div>
     </footer>
 
-    <script src="/app.js?v=clean-2"></script>
-    <script type="module" src="frontend-angular/src/kenya-event-catalog.js?v=clean-2"></script>
+    <script src="/app.js?v=clean-3"></script>
+    <script type="module" src="frontend-angular/src/kenya-event-catalog.js?v=clean-3"></script>
 
     <!-- Customer support guide -->
     <button id="support-launcher" type="button" onclick="toggleChatSupport()" aria-controls="chat-support-modal" aria-expanded="false">Help</button>
@@ -2637,8 +2782,8 @@
     </div>
 
     <script src="/travel-offers.js?v=bookable-2" defer></script>
-    <script src="/discovered-marketplace.js?v=clean-1" defer></script>
-    <script src="/blog.js?v=clean-1" defer></script>
+    <script src="/discovered-marketplace.js?v=clean-3" defer></script>
+    <script src="/blog.js?v=clean-3" defer></script>
     <script src="/support-answers.js?v=2" defer></script>
     <script src="/support-chat.js?v=2" defer></script>
 </body>

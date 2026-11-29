@@ -29,7 +29,7 @@
     }
 
     function fastBlogImg(rawUrl, thumb = true) {
-        const fallback = '/assets/real/back-to-rock-5.jpg' + (thumb ? '?thumb=1' : '');
+        const fallback = '/assets/holidays/beach-holidays.jpg' + (thumb ? '?thumb=1' : '');
         if (!rawUrl) return fallback;
         const str = String(rawUrl).trim();
         if (!str) return fallback;

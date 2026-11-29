@@ -204,8 +204,8 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
                     ? require('../models/automation').DiscoveredEvent.find({
                         approvalStatus: 'approved',
                         expired: false,
-                        externalId: { $not: /^rss-ev:/i },
-                        discoverySource: { $not: /google news|\brss\b/i },
+                        externalId: { $not: /^(?:rss-ev:|ticketsasa-)/i },
+                        discoverySource: { $not: /google news|\brss\b|^ticketsasa$/i },
                         $or: [
                             { endsAt: { $ne: null, $gt: new Date(nowMs) } },
                             { endsAt: null, startsAt: { $gt: new Date(nowMs) } }
@@ -222,7 +222,7 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
                         ? Math.min(...tiers.map(t => Number(t.priceKes) || 0))
                         : (ev.startingPrice ?? 1000);
                     const eventOnSale = onSale({ ...ev, tiers }, nowMs);
-                    const img = ev.image || ev.imageUrl || '/assets/real/DzLV4G9UWo-1790859483.jpg';
+                    const img = ev.image || ev.imageUrl || '/assets/hustlesasa/cat-concerts-live-music.webp';
                     const expMs = eventExpiresAtMs(ev);
                     return {
                         id: ev.id,
@@ -333,7 +333,7 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
                     locationFull: [doc.venue, doc.town || doc.county, 'Kenya'].filter(Boolean).join(', '),
                     category: doc.category || 'Featured Event',
                     host: doc.organizer || doc.discoverySource || 'External Organizer',
-                    imageUrl: doc.image?.url || '/assets/real/DzLV4G9UWo-1790859483.jpg',
+                    imageUrl: doc.image?.url || '/assets/hustlesasa/cat-concerts-live-music.webp',
                     remoteImageUrl: doc.image?.url || null,
                     sourceUrl: doc.ticketPurchaseUrl || doc.originalUrl || null,
                     source: doc.discoverySource || 'Verified Discovery',

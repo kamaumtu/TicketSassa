@@ -68,6 +68,226 @@ function openSellSupportContact() {
     openHelpModal();
 }
 
+// =========================================================================
+// SELL YOUR EVENT — INTERACTIVE ORGANIZER SUBMISSION FORM
+// =========================================================================
+let sellPosterDataUrl = null;
+
+function addSellTierRow(defaults = {}) {
+    const list = document.getElementById('sell-tiers-list');
+    if (!list) return;
+    if (list.children.length >= 8) {
+        if (typeof showToast === 'function') showToast('Maximum of 8 ticket tiers per event.');
+        return;
+    }
+    const isFree = Boolean(document.getElementById('sell-ev-free')?.checked);
+    const idx = list.children.length;
+    const row = document.createElement('div');
+    row.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 items-end';
+    row.dataset.sellTierRow = '1';
+    row.innerHTML = `
+        <div class="sm:col-span-4">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Tier Name *</label>
+            <input type="text" data-tier-title required maxlength="80" value="${defaults.title || (idx === 0 ? 'Regular Admission' : idx === 1 ? 'VIP Pass' : '')}" placeholder="e.g. Early Bird, VIP" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:border-[#D81A21] focus:outline-none">
+        </div>
+        <div class="sm:col-span-3">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Price (KES) *</label>
+            <input type="number" data-tier-price min="${isFree ? 0 : 1}" max="1000000" required value="${isFree ? 0 : (defaults.priceKes ?? (idx === 0 ? 1000 : 2500))}" ${isFree ? 'disabled' : ''} class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold focus:border-[#D81A21] focus:outline-none">
+        </div>
+        <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Capacity *</label>
+            <input type="number" data-tier-capacity min="1" max="100000" required value="${defaults.capacity ?? 200}" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:border-[#D81A21] focus:outline-none">
+        </div>
+        <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Entrance</label>
+            <select data-tier-gate class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:border-[#D81A21] focus:outline-none">
+                <option>Gate A</option><option>Gate B</option><option>Gate C</option><option>Gate D</option>
+            </select>
+        </div>
+        <div class="sm:col-span-1 flex justify-end">
+            <button type="button" data-tier-remove aria-label="Remove tier" class="px-2.5 py-2 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-bold ${idx === 0 ? 'invisible' : ''}">&times;</button>
+        </div>
+    `;
+    const removeBtn = row.querySelector('[data-tier-remove]');
+    if (removeBtn) {
+        removeBtn.addEventListener('click', () => {
+            if (list.children.length > 1) row.remove();
+        });
+    }
+    list.append(row);
+}
+
+function toggleSellFreeEvent(isFree) {
+    document.querySelectorAll('#sell-tiers-list [data-tier-price]').forEach(input => {
+        input.disabled = isFree;
+        input.min = isFree ? '0' : '1';
+        if (isFree) input.value = '0';
+        else if (Number(input.value) <= 0) input.value = '1000';
+    });
+}
+
+async function compressSellPoster(file) {
+    const url = URL.createObjectURL(file);
+    try {
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = () => reject(new Error('Could not read poster image.'));
+            img.src = url;
+        });
+        const maxSide = 1200;
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const w = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || 800) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        let dataUrl = canvas.toDataURL('image/webp', 0.82);
+        if (!dataUrl.startsWith('data:image/webp')) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        }
+        return dataUrl;
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+async function handleSellPosterSelect(event) {
+    const file = event.target?.files?.[0];
+    const statusEl = document.getElementById('sell-submit-status');
+    if (!file) {
+        clearSellPoster();
+        return;
+    }
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+        if (statusEl) statusEl.textContent = 'Choose a JPEG, PNG, or WebP poster image.';
+        clearSellPoster();
+        return;
+    }
+    try {
+        if (statusEl) statusEl.textContent = '';
+        sellPosterDataUrl = await compressSellPoster(file);
+        const kb = Math.round((sellPosterDataUrl.length * 3) / 4 / 1024);
+        const prev = document.getElementById('sell-poster-preview');
+        const wrap = document.getElementById('sell-poster-preview-wrap');
+        const meta = document.getElementById('sell-poster-meta');
+        if (prev) prev.src = sellPosterDataUrl;
+        if (meta) meta.textContent = `Optimized WebP poster ready (${kb} KB)`;
+        if (wrap) wrap.classList.remove('hidden');
+    } catch (err) {
+        if (statusEl) statusEl.textContent = err?.message || 'Could not optimize poster image.';
+        clearSellPoster();
+    }
+}
+
+function clearSellPoster() {
+    sellPosterDataUrl = null;
+    const input = document.getElementById('sell-ev-poster');
+    const wrap = document.getElementById('sell-poster-preview-wrap');
+    if (input) input.value = '';
+    if (wrap) wrap.classList.add('hidden');
+}
+
+function initSellEventForm() {
+    const list = document.getElementById('sell-tiers-list');
+    if (list && !list.children.length) addSellTierRow({ title: 'Regular Admission', priceKes: 1000, capacity: 200 });
+    const startInput = document.getElementById('sell-ev-start');
+    if (startInput && !startInput.value) {
+        const defaultStart = new Date(Date.now() + 7 * 86400000 + 3 * 3600000);
+        startInput.value = defaultStart.toISOString().slice(0, 16);
+    }
+}
+
+function resetSellEventForm() {
+    const form = document.getElementById('sell-event-form');
+    const okBox = document.getElementById('sell-submit-success');
+    const statusEl = document.getElementById('sell-submit-status');
+    const list = document.getElementById('sell-tiers-list');
+    form?.reset();
+    clearSellPoster();
+    if (list) list.replaceChildren();
+    initSellEventForm();
+    if (statusEl) statusEl.textContent = '';
+    if (okBox) okBox.classList.add('hidden');
+    if (form) form.classList.remove('hidden');
+}
+
+async function handleSellEventSubmit(event) {
+    event.preventDefault();
+    const statusEl = document.getElementById('sell-submit-status');
+    const btn = document.getElementById('sell-submit-btn');
+    const form = document.getElementById('sell-event-form');
+    const okBox = document.getElementById('sell-submit-success');
+
+    const startRaw = document.getElementById('sell-ev-start')?.value || '';
+    const endRaw = document.getElementById('sell-ev-end')?.value || '';
+    const isFree = Boolean(document.getElementById('sell-ev-free')?.checked);
+    const tiers = [...document.querySelectorAll('#sell-tiers-list [data-sell-tier-row]')].map(row => ({
+        title: row.querySelector('[data-tier-title]')?.value.trim() || '',
+        priceKes: isFree ? 0 : Number(row.querySelector('[data-tier-price]')?.value || 0),
+        capacity: Number(row.querySelector('[data-tier-capacity]')?.value || 0),
+        gate: row.querySelector('[data-tier-gate]')?.value || 'Gate A'
+    }));
+
+    const payload = {
+        organizerName: document.getElementById('sell-org-name')?.value.trim() || '',
+        organization: document.getElementById('sell-org-brand')?.value.trim() || '',
+        organizerEmail: document.getElementById('sell-org-email')?.value.trim() || '',
+        organizerPhone: document.getElementById('sell-org-phone')?.value.trim() || '',
+        payoutMpesa: document.getElementById('sell-org-payout')?.value.trim() || '',
+        title: document.getElementById('sell-ev-title')?.value.trim() || '',
+        category: document.getElementById('sell-ev-category')?.value || 'Concerts & Music Festivals',
+        county: document.getElementById('sell-ev-county')?.value.trim() || 'Nairobi',
+        venue: document.getElementById('sell-ev-venue')?.value.trim() || '',
+        startsAt: startRaw ? startRaw + '+03:00' : '',
+        endsAt: endRaw ? endRaw + '+03:00' : null,
+        description: document.getElementById('sell-ev-desc')?.value.trim() || '',
+        image: sellPosterDataUrl,
+        isFree,
+        tiers
+    };
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Submitting...';
+    }
+    if (statusEl) statusEl.textContent = '';
+
+    try {
+        const res = await fetch('/api/event-submissions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || `Submission failed (${res.status}).`);
+
+        const heading = document.getElementById('sell-success-heading');
+        const body = document.getElementById('sell-success-body');
+        if (heading) heading.textContent = `"${payload.title}" submitted (${data.submissionRef})`;
+        if (body) body.textContent = data.message || 'Our admin team has been notified and will review and publish your event shortly.';
+        if (form) form.classList.add('hidden');
+        if (okBox) okBox.classList.remove('hidden');
+        if (typeof showToast === 'function') showToast(`Event submitted (${data.submissionRef})!`);
+    } catch (err) {
+        if (statusEl) statusEl.textContent = err?.message || 'Could not submit your event right now. Please check all fields and retry.';
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Submit Event for Review';
+        }
+    }
+}
+
+window.addSellTierRow = addSellTierRow;
+window.toggleSellFreeEvent = toggleSellFreeEvent;
+window.handleSellPosterSelect = handleSellPosterSelect;
+window.clearSellPoster = clearSellPoster;
+window.resetSellEventForm = resetSellEventForm;
+window.handleSellEventSubmit = handleSellEventSubmit;
+
 async function syncPaymentMethodsUi() {
     try {
         const res = await fetch('/api/payments/methods');
@@ -527,6 +747,8 @@ function switchTab(tabName, { updateHistory = true } = {}) {
         searchHolidayCards('');
     } else if (tabName === 'blog') {
         if (typeof window.ensureTicketsasaBlogLoaded === 'function') window.ensureTicketsasaBlogLoaded();
+    } else if (tabName === 'sell') {
+        initSellEventForm();
     } else if (tabName === 'checkticket') {
         void loadMyTripsDashboard();
     }
