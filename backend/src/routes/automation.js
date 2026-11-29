@@ -146,14 +146,16 @@ publicRouter.get('/public/catalog', route(async (req, res) => {
         totals: { events: totalEvents, flights: totalFlights, holidays: totalHolidays },
         events: events.map(ev => ({
             ...ev,
+            originalUrl: null,
+            ticketPurchaseUrl: null,
             confirmedPriceKes: ev.confirmedPriceKes ?? null,
             authorizedToSell: false,
             isExternal: true,
             availabilityStatus: 'external',
             tiers: [],
-            ticketTypeLabel: 'External Event Listing',
-            priceLabel: ev.confirmedPriceKes != null ? 'Published External Price' : 'See Official Site',
-            bookingLabel: 'External Tickets'
+            ticketTypeLabel: 'Kenya Event Listing',
+            priceLabel: ev.confirmedPriceKes != null ? 'Listed Price' : 'Request via Ticketsassa',
+            bookingLabel: 'Request via Ticketsassa'
         })),
         flights: flights.map(fl => {
             const hasPublishedPrice = fl.priceKes != null && Number(fl.priceKes) > 0;
@@ -163,6 +165,8 @@ publicRouter.get('/public/catalog', route(async (req, res) => {
             const marked = applyTravelMarkup(resolveFlightPriceKes(fl), 'flight', travelPricing);
             return {
                 ...fl,
+                bookingUrl: null,
+                originalUrl: null,
                 priceKes: marked.totalWithMarkupKes,
                 priceType: 'verified',
                 priceStatus: 'verified',
@@ -179,6 +183,8 @@ publicRouter.get('/public/catalog', route(async (req, res) => {
             const nights = Math.max(1, Number(hl.nights) || 2);
             return {
                 ...hl,
+                bookingUrl: null,
+                originalUrl: null,
                 priceKes,
                 pricePerPerson: hl.pricePerPerson ?? priceKes,
                 nights,

@@ -17,46 +17,82 @@ const DEFAULT_PUBLIC_SOURCES = [
         discoveredFrom: 'seed'
     },
     {
-        name: 'Ticketsasa Public Events',
+        name: 'Quicket Kenya Public Events',
         type: 'event',
         adapter: 'public_events_html',
-        url: 'https://ticketsasa.com/events',
-        enabled: true,
-        rateLimitMs: 2000,
-        discoveredFrom: 'seed'
-    },
-    {
-        name: 'KenyaBuzz Public Events',
-        type: 'event',
-        adapter: 'public_events_html',
-        url: 'https://kenyabuzz.com/events',
-        enabled: true,
-        rateLimitMs: 2000,
-        discoveredFrom: 'seed'
-    },
-    {
-        name: 'Google News Kenya Events RSS',
-        type: 'event',
-        adapter: 'rss_events',
-        url: 'https://news.google.com/rss/search?q=upcoming+events+Kenya&hl=en-KE&gl=KE&ceid=KE:en',
+        url: 'https://www.quicket.co.ke/events/kenya/',
         enabled: true,
         rateLimitMs: 1500,
         discoveredFrom: 'seed'
     },
     {
-        name: 'Google News Kenya Concerts & Festivals RSS',
+        name: 'AllEvents Nairobi',
         type: 'event',
-        adapter: 'rss_events',
-        url: 'https://news.google.com/rss/search?q=concert+OR+festival+Nairobi+OR+Mombasa+Kenya&hl=en-KE&gl=KE&ceid=KE:en',
+        adapter: 'public_events_html',
+        url: 'https://allevents.in/nairobi/all',
         enabled: true,
         rateLimitMs: 1500,
         discoveredFrom: 'seed'
     },
     {
-        name: 'Google News Kenya Sports & Marathons RSS',
+        name: 'AllEvents Mombasa & Coast',
         type: 'event',
-        adapter: 'rss_events',
-        url: 'https://news.google.com/rss/search?q=football+OR+marathon+OR+rugby+Kenya+tickets&hl=en-KE&gl=KE&ceid=KE:en',
+        adapter: 'public_events_html',
+        url: 'https://allevents.in/mombasa/all',
+        enabled: true,
+        rateLimitMs: 1500,
+        discoveredFrom: 'seed'
+    },
+    {
+        name: 'AllEvents Kisumu & Western',
+        type: 'event',
+        adapter: 'public_events_html',
+        url: 'https://allevents.in/kisumu/all',
+        enabled: true,
+        rateLimitMs: 1500,
+        discoveredFrom: 'seed'
+    },
+    {
+        name: 'AllEvents Nakuru & Rift Valley',
+        type: 'event',
+        adapter: 'public_events_html',
+        url: 'https://allevents.in/nakuru/all',
+        enabled: true,
+        rateLimitMs: 1500,
+        discoveredFrom: 'seed'
+    },
+    {
+        name: 'AllEvents Eldoret',
+        type: 'event',
+        adapter: 'public_events_html',
+        url: 'https://allevents.in/eldoret/all',
+        enabled: true,
+        rateLimitMs: 1500,
+        discoveredFrom: 'seed'
+    },
+    {
+        name: 'AllEvents Naivasha',
+        type: 'event',
+        adapter: 'public_events_html',
+        url: 'https://allevents.in/naivasha/all',
+        enabled: true,
+        rateLimitMs: 1500,
+        discoveredFrom: 'seed'
+    },
+    {
+        name: 'AllEvents Diani & South Coast',
+        type: 'event',
+        adapter: 'public_events_html',
+        url: 'https://allevents.in/diani/all',
+        enabled: true,
+        rateLimitMs: 1500,
+        discoveredFrom: 'seed'
+    },
+    {
+        name: 'AllEvents Kilifi',
+        type: 'event',
+        adapter: 'public_events_html',
+        url: 'https://allevents.in/kilifi/all',
         enabled: true,
         rateLimitMs: 1500,
         discoveredFrom: 'seed'
@@ -102,15 +138,6 @@ const DEFAULT_PUBLIC_SOURCES = [
         type: 'holiday',
         adapter: 'public_holidays_html',
         url: 'https://expeditions.co.ke/',
-        enabled: true,
-        rateLimitMs: 2000,
-        discoveredFrom: 'seed'
-    },
-    {
-        name: 'Ticketsasa Public Holidays',
-        type: 'holiday',
-        adapter: 'public_holidays_html',
-        url: 'https://ticketsasa.com/holidays',
         enabled: true,
         rateLimitMs: 2000,
         discoveredFrom: 'seed'

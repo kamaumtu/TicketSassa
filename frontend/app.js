@@ -935,7 +935,7 @@ function renderHeroSlide() {
                 ? `KES ${Number(slide.priceKes).toLocaleString()}`
                 : `$${Math.max(1, Math.round(slide.priceKes / 125))}`;
         } else {
-            priceEl.textContent = slide.isExternal ? `Via ${slide.source || 'Partner'}` : 'Upcoming Event';
+            priceEl.textContent = 'Upcoming Event';
         }
     }
     if (linkEl) linkEl.href = '?view=events&event=' + encodeURIComponent(slide.eventId);
@@ -3630,7 +3630,7 @@ function openTicketsasaEventModal(eventId) {
             else imgEl.src = '/assets/holidays/beach-holidays.jpg';
         };
     }
-    if (hostEl) hostEl.textContent = ev.host || ev.source || 'Ticketsassa Official Organizer';
+    if (hostEl) hostEl.textContent = ev.host || (ev.isExternal ? (ev.venue || ev.city || 'Kenya Event Listing') : 'Ticketsassa Official Organizer');
     if (descEl) descEl.textContent = ev.description || '';
     if (datesBoxEl) datesBoxEl.textContent = ev.startAtLabel || ev.formattedDate || eventDateFormatter.format(new Date(ev.startsAt));
     if (locBoxEl) locBoxEl.textContent = ev.locationFull || ev.venue || 'Nairobi, Kenya';
@@ -3655,7 +3655,7 @@ function openTicketsasaEventModal(eventId) {
     const externalTitle = document.getElementById('ts-external-title');
     const externalDesc = document.getElementById('ts-external-desc');
     const externalPrice = document.getElementById('ts-external-price');
-    const externalLink = document.getElementById('ts-external-link');
+    const externalActions = document.getElementById('ts-external-actions');
 
     if (directBox) directBox.classList.toggle('hidden', !hasDirectCheckout);
     if (externalBox) externalBox.classList.toggle('hidden', hasDirectCheckout);
@@ -3685,30 +3685,24 @@ function openTicketsasaEventModal(eventId) {
         renderTicketsasaDetailTiers(eventTiers);
     } else {
         activeTicketsasaDetailEvent = { ...ev, tiers: [] };
-        if (ticketHeadingEl) ticketHeadingEl.textContent = isExpired ? 'Event Ended' : ('Official Tickets via ' + (ev.source || 'Event Organizer'));
+        if (ticketHeadingEl) ticketHeadingEl.textContent = isExpired ? 'Event Ended' : ('Book ' + ev.title + ' with Ticketsassa');
         if (externalTitle) {
             externalTitle.textContent = isExpired
                 ? 'This event has ended'
-                : `Tickets sold directly on ${ev.source || 'the official organizer site'}`;
+                : 'Direct M-Pesa checkout not activated yet for this listing';
         }
         if (externalDesc) {
             externalDesc.textContent = isExpired
                 ? 'The scheduled date for this event has passed and tickets are no longer available.'
-                : `Ticketsassa lists verified upcoming Kenyan events from ${ev.source || 'external partners'} for easy discovery. Complete your ticket purchase directly on their official page so your gate pass is issued by the event organizer.`;
+                : 'Request tickets directly through the Ticketsassa bookings desk and we will confirm availability and assist you right here. Are you the organizer? Activate instant M-Pesa STK Push ticketing & QR gate passes in minutes.';
         }
         if (externalPrice) {
             const p = ev.startingPrice ?? ev.price?.amount;
             externalPrice.textContent = p != null ? `Listed from KES ${Number(p).toLocaleString('en-KE')}` : '';
             externalPrice.classList.toggle('hidden', p == null || isExpired);
         }
-        if (externalLink) {
-            const href = ev.sourceUrl || ev.price?.sourceUrl || '';
-            const safeExternal = /^https?:\/\//i.test(href);
-            externalLink.classList.toggle('hidden', isExpired || !safeExternal);
-            if (safeExternal) {
-                externalLink.href = href;
-                externalLink.textContent = `Get Official Tickets on ${ev.source || 'Official Site'} ↗`;
-            }
+        if (externalActions) {
+            externalActions.classList.toggle('hidden', isExpired);
         }
     }
 
@@ -3721,6 +3715,51 @@ function openTicketsasaEventModal(eventId) {
     }
 }
 window.openTicketsasaEventModal = openTicketsasaEventModal;
+
+function requestConciergeTickets() {
+    const ev = activeTicketsasaDetailEvent;
+    if (!ev) return;
+    const when = ev.formattedDate || ev.startAtLabel || (ev.startsAt ? eventDateFormatter.format(new Date(ev.startsAt)) : '');
+    const where = ev.locationFull || ev.venue || ev.city || 'Kenya';
+    const prompt = `Ticket request for "${ev.title}" (${when} at ${where})`;
+    closeTicketsasaEventModal();
+    if (typeof openChatWithContext === 'function') {
+        openChatWithContext(prompt);
+    } else if (typeof openHelpModal === 'function') {
+        openHelpModal();
+    }
+}
+
+function claimEventToSell() {
+    const ev = activeTicketsasaDetailEvent;
+    if (!ev) return;
+    closeTicketsasaEventModal();
+    switchTab('sell');
+    initSellEventForm();
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && val) el.value = val;
+    };
+    setVal('sell-ev-title', ev.title || '');
+    setVal('sell-ev-venue', ev.venue || ev.locationFull || '');
+    setVal('sell-ev-county', ev.city || ev.county || 'Nairobi');
+    setVal('sell-ev-desc', ev.description || `${ev.title} at ${ev.venue || 'Kenya'}.`);
+    if (ev.startsAt) {
+        const ms = Date.parse(ev.startsAt);
+        if (Number.isFinite(ms) && ms > Date.now()) {
+            const eat = new Date(ms + 3 * 3600000);
+            setVal('sell-ev-start', eat.toISOString().slice(0, 16));
+        }
+    }
+    if (ev.startingPrice != null && Number(ev.startingPrice) > 0) {
+        const firstPrice = document.querySelector('#sell-tiers-list [data-tier-price]');
+        if (firstPrice) firstPrice.value = String(Math.round(Number(ev.startingPrice)));
+    }
+    if (typeof showToast === 'function') showToast('Event details pre-filled. Add your organizer contact and submit!');
+}
+
+window.requestConciergeTickets = requestConciergeTickets;
+window.claimEventToSell = claimEventToSell;
 
 function closeTicketsasaEventModal() {
     const modal = document.getElementById('ticketsasa-event-modal');

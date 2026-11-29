@@ -144,7 +144,9 @@ test('eventCatalog removes hardcoded static ticketsasa events, blocks external M
         assert.equal(extEv.isExternal, true);
         assert.equal(extEv.checkout, false);
         assert.equal(extEv.tiers.length, 0);
-        assert.equal(extEv.sourceUrl, 'https://soldoutafrica.com/real-ext-show');
+        assert.equal(extEv.sourceUrl, null, 'Public catalog must never expose external redirect URLs');
+        assert.equal(extEv.originalUrl, null);
+        assert.equal(extEv.ticketPurchaseUrl, null);
 
         // Expired external event is hidden
         assert.equal(result.events.some(e => e.id === 'soldoutafrica:/expired-ext-show'), false, 'Expired external event must not appear');

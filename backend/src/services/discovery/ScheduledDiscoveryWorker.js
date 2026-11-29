@@ -1,12 +1,16 @@
 const { isConnected } = require('../../config/db');
-const { AdminSetting, DiscoveredEvent, FlightListing, HolidayPackage } = require('../../models/automation');
+const { AdminSetting, DiscoveredEvent, DiscoveryJob, FlightListing, HolidayPackage } = require('../../models/automation');
 const { ensureDiscoveryDefaults, runPublicDiscovery, activeRuns } = require('./DiscoveryEngine');
 const { unpublishExpiredListings } = require('./AutoPublisher');
+
+const CATCH_UP_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 
 let timers = [];
 let eventCatalogRef = null;
 let paused = false;
 let started = false;
+let lastCatchUpCheckAt = 0;
+let catchUpInFlight = null;
 let nextRunSchedule = { eventsAt: null, flightsAt: null, holidaysAt: null };
 
 function clearTimers() {
@@ -104,6 +108,62 @@ function getWorkerStatus() {
     };
 }
 
+async function maybeRunCatchUpDiscovery({ force = false, nowMs = Date.now() } = {}) {
+    if (!isConnected()) return { triggered: [], skipped: 'db_disconnected' };
+    if (paused) return { triggered: [], skipped: 'paused' };
+    if (!force && (nowMs - lastCatchUpCheckAt) < CATCH_UP_CHECK_INTERVAL_MS) {
+        return { triggered: [], skipped: 'throttled' };
+    }
+    if (catchUpInFlight) return catchUpInFlight;
+
+    catchUpInFlight = (async () => {
+        lastCatchUpCheckAt = nowMs;
+        const settings = await ensureDiscoveryDefaults().catch(() => null);
+        if (!settings || settings.discoveryPaused || !settings.discoveryEnabled) {
+            paused = true;
+            return { triggered: [], skipped: 'paused' };
+        }
+
+        void unpublishExpiredListings().catch(() => {});
+
+        const scheduleMap = [
+            { kind: 'events', intervalMs: Math.max(1, settings.schedules?.eventsHours || 6) * 3600000 },
+            { kind: 'flights', intervalMs: Math.max(1, settings.schedules?.flightsHours || 3) * 3600000 },
+            { kind: 'holidays', intervalMs: Math.max(1, settings.schedules?.holidaysHours || 12) * 3600000 }
+        ];
+
+        const triggered = [];
+        for (const item of scheduleMap) {
+            if (activeRuns.has(item.kind) || activeRuns.has('all')) continue;
+            const latestJob = await DiscoveryJob.findOne({
+                kind: { $in: [item.kind, 'all'] },
+                status: { $in: ['completed', 'partial'] }
+            })
+                .sort({ finishedAt: -1, createdAt: -1 })
+                .lean()
+                .catch(() => null);
+
+            const lastTs = latestJob?.finishedAt || latestJob?.startedAt || latestJob?.createdAt;
+            const lastMs = lastTs ? new Date(lastTs).getTime() : 0;
+            const isOverdue = !Number.isFinite(lastMs) || lastMs <= 0 || (nowMs - lastMs) >= item.intervalMs;
+
+            if (isOverdue) {
+                triggered.push(item.kind);
+                nextRunSchedule[item.kind + 'At'] = new Date(nowMs + item.intervalMs).toISOString();
+                setImmediate(() => {
+                    void runPublicDiscovery(item.kind, 'scheduled', { eventCatalogRef }).catch(() => {});
+                });
+            }
+        }
+
+        return { triggered, checkedAt: new Date(nowMs).toISOString() };
+    })().finally(() => {
+        catchUpInFlight = null;
+    });
+
+    return catchUpInFlight;
+}
+
 function startWorker(catalog) {
     if (catalog) eventCatalogRef = catalog;
     started = true;
@@ -117,6 +177,8 @@ function startWorker(catalog) {
         ]);
         if (!paused && (evCount === 0 || flCount === 0 || hoCount === 0)) {
             void runPublicDiscovery('all', 'scheduled', { eventCatalogRef });
+        } else if (!paused) {
+            void maybeRunCatchUpDiscovery({ force: true }).catch(() => {});
         }
     }, 6000).unref();
 }
@@ -128,5 +190,6 @@ module.exports = {
     stopWorker,
     rescheduleWorker,
     triggerNow,
-    getWorkerStatus
+    getWorkerStatus,
+    maybeRunCatchUpDiscovery
 };

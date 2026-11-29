@@ -62,10 +62,32 @@ async function ensureDiscoveryDefaults() {
     for (const src of DEFAULT_PUBLIC_SOURCES) {
         await EventSource.updateOne({ name: src.name }, { $setOnInsert: src }, { upsert: true });
     }
-    await DiscoveredEvent.updateMany(
-        { approvalStatus: { $ne: 'rejected' }, $or: [{ authorizedToSell: { $ne: true } }, { approvalStatus: 'pending' }, { availabilityStatus: { $ne: 'available' } }] },
-        { $set: { approvalStatus: 'approved', authorizedToSell: true, availabilityStatus: 'available' } }
+    // Disable legacy broken HTTP 401 API sources, empty SPA wrappers, and noisy RSS news feeds
+    await EventSource.updateMany(
+        {
+            name: {
+                $in: [
+                    'Quicket Kenya API',
+                    'Tickets.dev Kenya Discovery',
+                    'Ticketsasa Public Events',
+                    'KenyaBuzz Public Events',
+                    'Ticketsasa Public Holidays',
+                    'Google News Kenya Events RSS',
+                    'Google News Kenya Concerts & Festivals RSS',
+                    'Google News Kenya Sports & Marathons RSS'
+                ]
+            }
+        },
+        { $set: { enabled: false, lastStatus: 'disabled', lastError: '' } }
     ).catch(() => {});
+    // Keep discovered third-party events as non-direct discovery listings and clean any junk headings
+    await DiscoveredEvent.updateMany(
+        { authorizedToSell: true },
+        { $set: { authorizedToSell: false, availabilityStatus: 'external' } }
+    ).catch(() => {});
+    await DiscoveredEvent.deleteMany({
+        name: /^(?:login|log\s*in|sign\s*in|sign\s*up|events\s+in\s+)/i
+    }).catch(() => {});
     const { resolveFlightPriceKes } = require('../flightCatalog');
     const { resolveHolidayPriceKes } = require('../holidayCatalog');
     const [flightsWithoutPrice, holidaysToUpgrade] = await Promise.all([

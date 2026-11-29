@@ -337,8 +337,8 @@ class KenyaEventCatalog extends HTMLElement {
             }
             if (event.checkout && !event.isExternal) {
                 wrap.append(element('span', 'Direct M-Pesa', { class: 'src-badge direct' }));
-            } else if (event.source) {
-                wrap.append(element('span', `Via ${event.source}`, { class: 'src-badge' }));
+            } else if (event.city || event.county) {
+                wrap.append(element('span', event.city || event.county, { class: 'src-badge' }));
             }
             card.append(wrap);
         }

@@ -8,6 +8,34 @@ function stableId(prefix, uniqueKey) {
     return prefix + ':' + createHash('sha1').update(String(uniqueKey)).digest('hex').slice(0, 20);
 }
 
+const JUNK_HEADING_PATTERN = /^(?:login|log\s*in|sign\s*in|sign\s*up|register|menu|search|filter|events\s+in\s+.+|upcoming\s+events|all\s+events|popular\s+events|discover\s+events|browse\s+events|categories|home|about|contact|privacy|terms|cookies|help|faq)$/i;
+
+function isJunkHeading(title) {
+    const clean = String(title || '').trim();
+    if (!clean || clean.length < 4 || clean.length > 140) return true;
+    return JUNK_HEADING_PATTERN.test(clean);
+}
+
+function parseAllEventsDate(raw, nowMs = Date.now()) {
+    if (!raw) return null;
+    // Examples: "Fri, 18 Dec, 2026 - 02:00 PM" or "Sat, 05 Dec, 2026"
+    const normalized = String(raw)
+        .replace(/\s*-\s*/g, ' ')
+        .replace(/,\s*(202\d)/g, ' $1')
+        .replace(/^[A-Za-z]{3},\s*/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    let ms = Date.parse(normalized + ' GMT+0300');
+    if (!Number.isFinite(ms)) ms = Date.parse(normalized);
+    if (!Number.isFinite(ms)) return null;
+    return ms > nowMs ? new Date(ms) : null;
+}
+
+function extractCssBgUrl(styleAttr = '') {
+    const m = /url\(\s*['"]?(https?:\/\/[^'")\s]+)['"]?\s*\)/i.exec(String(styleAttr || ''));
+    return m ? m[1] : '';
+}
+
 function parseDateSafe(raw) {
     if (!raw) return null;
     const ms = Date.parse(raw);
@@ -48,7 +76,7 @@ async function extractEventsFromPage(crawlResult, source) {
 
         const county = detectCounty(combinedGeo);
         const category = classifyEventCategory([node['@type'], name, node.description, venue].join(' '));
-        const organizer = cleanTitle(node.organizer?.name || source.name || 'Event Organizer');
+        const organizer = cleanTitle(node.organizer?.name || venue || county || 'Event Organizer');
         const description = cleanDescription(node.description || openGraph['og:description'], `${name} in ${venue || county}`);
 
         const rawOffers = extractJsonLdOffers(node.offers);
@@ -89,13 +117,68 @@ async function extractEventsFromPage(crawlResult, source) {
         });
     }
 
-    // 2. HTML Event Cards (Cheerio fallback when JSON-LD is not present on the listing page)
+    // 1b. Structured Event Cards (e.g. AllEvents city directories: li.event-card[data-link])
+    if ($ && candidates.length === 0) {
+        const structuredCards = $('li.event-card[data-link], .event-card[data-link]').slice(0, 40).toArray();
+        for (const el of structuredCards) {
+            const card = $(el);
+            const heading = cleanTitle(card.find('.title h3, .title, h3').first().text());
+            if (isJunkHeading(heading)) continue;
+
+            const rawDate = card.find('.date').first().text().trim() || card.find('time').first().attr('datetime') || '';
+            const startsAt = parseAllEventsDate(rawDate, nowMs) || parseDateSafe(rawDate);
+            if (!startsAt || startsAt.getTime() <= nowMs) continue;
+
+            const rawHref = card.attr('data-link') || card.find('a[href]').first().attr('href') || finalUrl;
+            const origUrl = resolveUrl(rawHref, finalUrl) || finalUrl;
+            if (seenUrls.has(origUrl + '|' + heading)) continue;
+            seenUrls.add(origUrl + '|' + heading);
+
+            const venue = cleanTitle(card.find('.location, .subtitle').first().text()) || '';
+            const geoHint = [venue, heading, source.name, finalUrl].filter(Boolean).join(' ');
+            const county = detectCounty(geoHint);
+            const category = classifyEventCategory([heading, venue, source.name].join(' '));
+            const cardText = card.text().replace(/\s+/g, ' ').trim();
+            const priceInfo = await normalizeListingPrice({ rawText: cardText });
+
+            const bannerEl = card.find('.banner-cont').first();
+            const bgUrl = extractCssBgUrl(bannerEl.attr('style') || '') || bannerEl.attr('data-src') || bannerEl.attr('data-bg') || '';
+            const nonAvatarImg = card.find('img:not(.avatar-img)').first();
+            const imgSrc = bgUrl || nonAvatarImg.attr('src') || nonAvatarImg.attr('data-src') || '';
+            const image = extractImage({
+                domImages: imgSrc ? [imgSrc] : []
+            }, { category, baseUrl: finalUrl, sourceName: source.name });
+
+            candidates.push({
+                externalId: stableId('web-ev', origUrl + '|' + heading + '|' + startsAt.toISOString().slice(0, 10)),
+                name: heading,
+                description: cleanDescription(`${heading} at ${venue || county}, Kenya. Scheduled for ${rawDate || startsAt.toDateString()}.`, heading, 350),
+                category,
+                startsAt,
+                endsAt: null,
+                county,
+                town: venue || county,
+                venue: venue || county,
+                organizer: venue || county || 'Event Organizer',
+                originalUrl: origUrl,
+                ticketPurchaseUrl: origUrl,
+                ticketCategories: priceInfo.offers.map(o => ({ name: o.name, priceKes: o.priceKes, priceType: 'verified', capacity: 0 })),
+                confirmedPriceKes: priceInfo.priceKes,
+                estimatedPriceKes: null,
+                priceType: priceInfo.priceKes != null ? 'verified' : 'unavailable',
+                image,
+                discoverySource: source.name,
+                authorizedToSell: false
+            });
+        }
+    }
+
+    // 2. HTML Event Cards (Cheerio fallback when JSON-LD & structured event cards are not present)
     if ($ && candidates.length === 0) {
         const selectors = [
             'article',
             '.event-card',
             '.event-item',
-            '[class*="event"]',
             '.card'
         ].join(', ');
 
@@ -103,7 +186,7 @@ async function extractEventsFromPage(crawlResult, source) {
         for (const el of blocks) {
             const card = $(el);
             const heading = cleanTitle(card.find('h1, h2, h3, h4, .title, [class*="title"]').first().text());
-            if (!heading || heading.length < 4 || heading.length > 140) continue;
+            if (isJunkHeading(heading)) continue;
 
             const cardText = card.text().replace(/\s+/g, ' ').trim();
             if (cardText.length < 15) continue;
@@ -145,7 +228,7 @@ async function extractEventsFromPage(crawlResult, source) {
                 county,
                 town: county,
                 venue: county,
-                organizer: source.name,
+                organizer: county || 'Event Organizer',
                 originalUrl: origUrl,
                 ticketPurchaseUrl: origUrl,
                 ticketCategories: priceInfo.offers.map(o => ({ name: o.name, priceKes: o.priceKes, priceType: 'verified', capacity: 0 })),

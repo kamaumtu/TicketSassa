@@ -125,6 +125,11 @@ app.use((req, res, next) => {
 
 // Root Health & API Discovery Check
 app.get('/api/health', (req, res) => {
+    if (isConnected()) {
+        void require('./services/discovery/ScheduledDiscoveryWorker')
+            .maybeRunCatchUpDiscovery()
+            .catch(() => {});
+    }
     res.status(200).json({
         status: 'UP',
         service: 'Ticketsassa Backend API',

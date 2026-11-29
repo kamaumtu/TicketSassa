@@ -157,28 +157,28 @@
                 city: ev.town || ev.county,
                 locationFull: [ev.venue, ev.town || ev.county, 'Kenya'].filter(Boolean).join(', '),
                 category: ev.category,
-                host: ev.organizer || ev.discoverySource || 'Ticketsasa Official Organizer',
+                host: ev.organizer || ev.venue || ev.county || 'Ticketsassa Event Directory',
                 imageUrl: ev.image?.url || '/assets/hustlesasa/cat-concerts-live-music.webp',
-                sourceUrl: ev.ticketPurchaseUrl || ev.originalUrl || null,
-                startingPrice: ev.confirmedPriceKes ?? ev.estimatedPriceKes ?? 1000,
-                checkout: true,
-                onSale: true,
-                tiers: Array.isArray(ev.tiers) ? ev.tiers : []
+                sourceUrl: null,
+                startingPrice: ev.confirmedPriceKes ?? ev.estimatedPriceKes ?? null,
+                checkout: Boolean(ev.authorizedToSell),
+                isExternal: !ev.authorizedToSell,
+                onSale: Boolean(ev.authorizedToSell),
+                tiers: Array.isArray(ev.tiers) && ev.authorizedToSell ? ev.tiers : []
             })));
         }
         for (let idx = 0; idx < events.length; idx++) {
             const ev = events[idx];
             const card = el('article', 'bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col shadow-sm hover:shadow-md transition');
-            const displayPrice = ev.confirmedPriceKes ?? ev.estimatedPriceKes ?? 1000;
+            const displayPrice = ev.confirmedPriceKes ?? ev.estimatedPriceKes ?? null;
             const imgUrl = fastImg(ev.image?.url, 'event');
             const evId = ev.externalId || ev._id;
-            const extUrl = ev.ticketPurchaseUrl || ev.originalUrl;
             const loadAttr = idx < 4 ? 'loading="eager" fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
             card.innerHTML = `
                 <div class="relative aspect-[16/10] img-shimmer overflow-hidden">
                     <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(ev.name)}" ${loadAttr} class="w-full h-full object-cover" onerror="this.src='/assets/hustlesasa/cat-concerts-live-music.webp'">
                     <span class="absolute top-2 left-2 bg-slate-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded">${escapeHtml(ev.county)}</span>
-                    <span class="absolute top-2 right-2 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">${escapeHtml(ev.ticketTypeLabel || 'Tickets Available')}</span>
+                    <span class="absolute top-2 right-2 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">${escapeHtml(ev.ticketTypeLabel || 'Kenya Event Listing')}</span>
                 </div>
                 <div class="p-4 flex flex-col gap-1.5 flex-1">
                     <div class="text-[11px] font-bold text-[#D81A21] uppercase">${escapeHtml(formatDate(ev.startsAt))}</div>
@@ -188,13 +188,13 @@
                     <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                         <div>
                             <div class="text-xs font-extrabold text-slate-900">${escapeHtml(formatKes(displayPrice))}</div>
-                            <div class="text-[10px] text-slate-500">${escapeHtml(ev.priceLabel || 'Verified Price')} · Available</div>
+                            <div class="text-[10px] text-slate-500">${escapeHtml(ev.priceLabel || 'Kenya Event Listing')}</div>
                         </div>
                         <div class="flex items-center gap-1.5">
-                            <button type="button" data-buy-internal="${escapeHtml(evId)}" class="px-3 py-1.5 rounded-lg bg-[#D81A21] hover:bg-[#b9151b] text-white text-xs font-bold">Buy Tickets</button>
+                            <button type="button" data-buy-internal="${escapeHtml(evId)}" class="px-3 py-1.5 rounded-lg bg-[#D81A21] hover:bg-[#b9151b] text-white text-xs font-bold">${ev.authorizedToSell ? 'Buy Tickets' : 'View Event'}</button>
                         </div>
                     </div>
-                    <div class="text-[10px] text-slate-400">Source: ${escapeHtml(ev.discoverySource)} · Verified ${escapeHtml(formatDate(ev.lastVerifiedAt))}</div>
+                    <div class="text-[10px] text-slate-400">${escapeHtml(ev.county || 'Kenya')} · Updated ${escapeHtml(formatDate(ev.lastVerifiedAt))}</div>
                 </div>
             `;
             const buyBtn = card.querySelector('[data-buy-internal]');

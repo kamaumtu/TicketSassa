@@ -288,6 +288,9 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
                     expiresAt: Number.isFinite(expMs) ? new Date(expMs).toISOString() : event.startsAt,
                     description: allocation?.description || event.description ||
                         [event.title, event.locationFull || event.venue || event.city].filter(Boolean).join(' · '),
+                    sourceUrl: null,
+                    originalUrl: null,
+                    ticketPurchaseUrl: null,
                     isExternal: !hasAuthorizedAllocation,
                     checkout: hasAuthorizedAllocation && tiers.length > 0,
                     onSale: hasAuthorizedAllocation && tiers.length > 0,
@@ -297,7 +300,7 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
                         ...(advertisedPrice || {}),
                         amount: startingPrice,
                         currency: advertisedPrice?.currency || 'KES',
-                        sourceUrl: advertisedPrice?.sourceUrl || event.sourceUrl || null
+                        sourceUrl: null
                     },
                     ticketStatus
                 };
@@ -332,11 +335,11 @@ function createEventCatalog({ fetchPage = fetch, providers = defaultProviders } 
                     city: doc.town || doc.county || 'Nairobi',
                     locationFull: [doc.venue, doc.town || doc.county, 'Kenya'].filter(Boolean).join(', '),
                     category: doc.category || 'Featured Event',
-                    host: doc.organizer || doc.discoverySource || 'External Organizer',
+                    host: doc.organizer || doc.venue || doc.county || 'Kenya Event Organizer',
                     imageUrl: doc.image?.url || '/assets/hustlesasa/cat-concerts-live-music.webp',
                     remoteImageUrl: doc.image?.url || null,
-                    sourceUrl: doc.ticketPurchaseUrl || doc.originalUrl || null,
-                    source: doc.discoverySource || 'Verified Discovery',
+                    sourceUrl: null,
+                    source: 'Ticketsassa Kenya',
                     startingPrice: doc.confirmedPriceKes ?? doc.estimatedPriceKes ?? null,
                     ticketCategories: doc.ticketCategories || []
                 }))

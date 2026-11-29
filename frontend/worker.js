@@ -183,7 +183,7 @@ export default {
                                     toStoreHeaders.set('x-edge-cached-at', String(Date.now()));
                                     await caches.default.put(cacheKey, new Response(fresh.clone().body, { status: 200, headers: toStoreHeaders }));
                                 }
-                            } catch {}
+                            } catch { }
                         })());
                     }
                     const hitHeaders = new Headers(cached.headers);
@@ -250,5 +250,20 @@ export default {
             statusText: assetRes.statusText,
             headers
         });
+    },
+
+    async scheduled(event, env, ctx) {
+        const backendOrigin = (env.BACKEND_ORIGIN || DEFAULT_BACKEND).replace(/\/+$/, '');
+        const wakeTask = fetch(backendOrigin + '/api/health', {
+            method: 'GET',
+            headers: {
+                'User-Agent': 'TicketsassaCronWake/1.0'
+            }
+        }).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(wakeTask);
+        } else {
+            await wakeTask;
+        }
     }
 };

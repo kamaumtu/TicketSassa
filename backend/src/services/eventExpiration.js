@@ -89,7 +89,7 @@ async function expirePastEvents({ force = false, now = Date.now() } = {}) {
                 }
             }
         }
-    } catch {}
+    } catch { }
 
     if (isConnected()) {
         try {
@@ -131,12 +131,12 @@ async function expirePastEvents({ force = false, now = Date.now() } = {}) {
                 await DiscoveredEvent.updateOne(
                     { _id: d._id },
                     { $set: { image: cleanImg } }
-                ).catch(() => {});
+                ).catch(() => { });
             }
             expiredDiscoveredCount = expRes?.modifiedCount || 0;
             rejectedRssCount = rssRes?.modifiedCount || 0;
             void reusedHolRes;
-        } catch {}
+        } catch { }
     }
 
     return { skipped: false, expiredOrganizerCount, expiredDiscoveredCount, rejectedRssCount };
